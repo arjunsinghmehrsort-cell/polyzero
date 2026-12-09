@@ -62,3 +62,17 @@ sliver_max_corner_deg: 175.0
 sliver_min_feature_rel: 1.0e-3  # x bounding-box diagonal; never below 2 x weld
 intersect_tol_m: 1.0e-4         # self-intersection: crossings must be this far past the plane/edge
 size_bounds: {min_extent_m: 0.02, max_extent_m: 50.0, ground_tol_m: 0.01}
+
+# renderer (M1.1)
+render:
+  resolutions: [128, 512]
+  orbit_views: 8
+  orbit_elevation_deg: 20.0
+  extra_views: {top: 90.0, bottom: -90.0}
+  game_camera: {azimuth_deg: 45.0, elevation_deg: 35.0}   # extra to the orbit set
+  frame_margin: 1.1             # half-width of the view = margin x object radius (orthographic)
+  chunk_elements: 20000000      # window pixels per chunk, bounds GPU memory
+  bucket_sizes: [4, 8, 16, 32, 64]  # pixel bounding-box windows; larger triangles use the full image
+  id_bits: 24                   # triangle id bits in the packed depth key (max 16.7M triangles)
+  edge_eps: 1.0e-12             # smallest |area| of a screen triangle that is drawn
+
