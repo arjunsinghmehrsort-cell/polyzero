@@ -2,6 +2,7 @@
 
 Not covered in M0: self-intersection inside one part (e.g. overlapping array copies).
 """
+import hashlib
 from dataclasses import dataclass
 
 import numpy as np
@@ -319,16 +320,23 @@ _CACHE_LIMIT = 8192
 
 
 def _key(mesh):
-    return hash((mesh.verts.tobytes(), tuple(mesh.faces)))
+    """Collision-safe content key: 128-bit digest of the vertices and faces."""
+    sizes = np.array([len(f) for f in mesh.faces], dtype=np.int64)
+    flat = np.array([i for f in mesh.faces for i in f], dtype=np.int64)
+    data = (np.array(mesh.verts.shape, dtype=np.int64).tobytes() + mesh.verts.tobytes()
+            + sizes.tobytes() + flat.tobytes())
+    return hashlib.blake2b(data, digest_size=16).digest()
 
 
 def _profile(mesh, weld, cfg, key):
     """Everything about one part that does not depend on the other parts (cached by content):
-    topology codes, smallest shell volume, and per-face measures the sliver rule thresholds."""
+    topology codes (depend on weld, which is in the key), smallest shell volume, and raw per-face
+    measures; every cfg threshold is applied in check(), so a cached profile never goes stale."""
+    key = (key, weld)
     cached = _PROFILES.get(key)
     if cached is not None:
         return cached
-    area, shortest, angled, ratio = [], [], [], []
+    area, shortest, largest_angle, smallest_angle, ratio = [], [], [], [], []
     for face in mesh.faces:
         points = mesh.points(face)
         normal = newell(points)
@@ -336,22 +344,24 @@ def _profile(mesh, weld, cfg, key):
         double = float(np.linalg.norm(normal))
         area.append(double)
         shortest.append(float(lengths.min()))
-        if double < EPS:
-            angled.append(False)
+        if double < EPS:  # zero_area: angles are never looked at
+            largest_angle.append(-np.inf)
+            smallest_angle.append(np.inf)
             ratio.append(np.inf)
             continue
         angles = corner_angles(points, normal)
-        bad = max(angles) > cfg["sliver_max_corner_deg"]
-        if len(points) == 3:
+        largest_angle.append(float(max(angles)))
+        if len(points) == 3:  # triangles use the height rule, not the minimum corner angle
+            smallest_angle.append(np.inf)
             ratio.append(double / float(lengths.max()))
         else:
+            smallest_angle.append(float(min(angles)))
             ratio.append(np.inf)
-            bad = bad or min(angles) < cfg["sliver_min_corner_deg"]
-        angled.append(bad)
     index = [(f[0], f[k], f[k + 1]) for f in mesh.faces for k in range(1, len(f) - 1)]
     profile = {"soup": mesh.verts[np.array(index)], "topology": topology(mesh, weld), "volume": min(_shell_volumes(mesh)),
                "area": np.array(area), "shortest": np.array(shortest),
-               "angled": np.array(angled), "ratio": np.array(ratio)}
+               "largest_angle": np.array(largest_angle), "smallest_angle": np.array(smallest_angle),
+               "ratio": np.array(ratio)}
     if len(_PROFILES) >= _CACHE_LIMIT:
         _PROFILES.clear()
     _PROFILES[key] = profile
@@ -402,8 +412,9 @@ def check(parts, program, cfg, hidden=True, intersect=True) -> list:
         for code in profile["topology"]:
             fail(code, part.name)
         zero = profile["area"] < max(feature ** 2, EPS)
-        sliver = ~zero & ((profile["shortest"] < feature) | profile["angled"]
-                          | (profile["ratio"] < feature))
+        angled = ((profile["largest_angle"] > cfg["sliver_max_corner_deg"])
+                  | (profile["smallest_angle"] < cfg["sliver_min_corner_deg"]))
+        sliver = ~zero & ((profile["shortest"] < feature) | angled | (profile["ratio"] < feature))
         if zero.any():
             fail("zero_area", part.name)
         if sliver.any():

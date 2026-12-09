@@ -234,3 +234,27 @@ def test_known_limit_aligned_overlap_is_left_to_the_hidden_triangle_gate():
     # (coplanar faces only). self_intersects does not see this; the M1 hidden-triangle gate does.
     from polyzero.judge.checks import self_intersects
     assert not self_intersects(join(box(), box(at=(0.5, 0, 0))), CFG["intersect_tol_m"])
+
+
+def test_gate_cache_never_goes_stale_when_cfg_changes():
+    import copy
+    parts = build(ir.load(LAMP), CFG)
+    prog = ir.load(LAMP)
+    assert check(parts, prog, CFG, hidden=False) == []          # fills the cache with default cfg
+    strict = copy.deepcopy(CFG)
+    strict["sliver_max_corner_deg"] = 1.0                      # every corner now too wide
+    assert any(f.code == "sliver" for f in check(parts, prog, strict, hidden=False))
+    loose_weld = copy.deepcopy(CFG)
+    loose_weld["weld_distance_m"] = CFG["weld_distance_m"] * 2  # weld is part of the cache key
+    check(parts, prog, loose_weld, hidden=False)
+    assert check(parts, prog, CFG, hidden=False) == []
+
+
+def test_gate_cache_key_is_a_content_digest():
+    from polyzero.judge.checks import _key
+    a = mesh(prim("box"))
+    b = Mesh(a.verts.copy(), list(a.faces), set())
+    assert _key(a) == _key(b) and isinstance(_key(a), bytes) and len(_key(a)) == 16
+    b.verts[0, 0] += 1e-12
+    assert _key(a) != _key(b)
+

@@ -33,11 +33,11 @@ def _time(fn):
 def main():
     cfg = load_config()
     rng = np.random.default_rng(0)
-    rows = {"warm": [], "one part changed": [], "cold": []}
+    rows = {"warm (best of 3)": [], "one part changed": [], "cold": []}
     for name, program, parts, _ in load_targets(cfg):
         target = Target(parts, program, cfg)
         score(parts, program, target, cfg)
-        rows["warm"].append(min(_time(lambda: score(parts, program, target, cfg)) for _ in range(3)))
+        rows["warm (best of 3)"].append(min(_time(lambda: score(parts, program, target, cfg)) for _ in range(3)))
         i = int(rng.integers(len(parts)))
         p = parts[i]
         changed = list(parts)
@@ -51,7 +51,7 @@ def main():
     for case, ms in rows.items():
         ms = np.array(ms)
         out[case] = (float(np.median(ms)), float(np.percentile(ms, 95)), float(ms.max()))
-        print(f"{case:17s} median {out[case][0]:5.1f} ms  p95 {out[case][1]:5.1f} ms  max {out[case][2]:5.1f} ms")
+        print(f"{case:18s} median {out[case][0]:5.1f} ms  p95 {out[case][1]:5.1f} ms  max {out[case][2]:5.1f} ms")
     return out
 
 
