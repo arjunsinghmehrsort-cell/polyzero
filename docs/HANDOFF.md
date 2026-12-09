@@ -19,16 +19,16 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 3. **M1** (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 20 simple props). Advisor plans it first. Do first the advisor's pre-M1 list (below).
 
 ## Advisor's list before M1
-**Order (advisor, 9 Dec): 6 (done), 2 (done, D22), 3 (done), 4 (done, D23), 5. Next: item 5.** Item 1 is DONE: build 16→8 ms (crate), `python -m polyzero.bench.build_time`; don't defer `finalize` (changes output). Traps — #6: shells = connected components after weld, match by sorted (volume, centroid). #2: clamp to ~0.45 of the face limit, log a new D-number, empty selection → decide error vs dropped no-op, re-measure failures (<10%). #3: test icosphere + cylinder caps. #4: in judge checks with a broadphase, skip triangle pairs sharing a vertex/edge. #5: new examples must pass #4.
+**Order (advisor, 9 Dec): 6 (done), 2 (done, D22), 3 (done), 4 (done, D23), 5 (done). **Pre-M1 list is complete. Next: M1, advisor plans it first.** Item 1 is DONE: build 16→8 ms (crate), `python -m polyzero.bench.build_time`; don't defer `finalize` (changes output). Traps — #6: shells = connected components after weld, match by sorted (volume, centroid). #2: clamp to ~0.45 of the face limit, log a new D-number, empty selection → decide error vs dropped no-op, re-measure failures (<10%). #3: test icosphere + cylinder caps. #4: in judge checks with a broadphase, skip triangle pairs sharing a vertex/edge. #5: new examples must pass #4.
 1. ~~Measure kernel build time~~ (done)
 2. ~~40.6% of random programs fail to build~~ (done, D22: now 23% in the bench, 17% in the parity generator; parity 1,000 programs 0 mismatches; advisor reviewed, 3 fixes applied). Top remaining: bevel_complex_corner (item 3), coincident_faces, no_cut.
 3. ~~Bevel corners with 2+ unselected edges~~ (done: 29 → 6 of 300; kernel failure 15% bench / 12% parity generator; target <10% needs no_cut / coincident_faces work, not required for M1).
 4. ~~Self-intersection check inside a part~~ (done, D23).
-5. Add one Small and one Medium example (all five are Tiny).
+5. ~~Add one Small and one Medium example~~ (done: well, watchtower).
 6. ~~Parity oracle: volume per shell~~ (done; 1,000-program parity: 0 mismatches, PASS).
 
 ## Queue for Arjun (needs him, not Claude)
-1. Look at `docs/previews/*.png` and open `out/examples/*.blend` in Blender.
+1. Look at `docs/previews/*.png` (now 7, incl. well and watchtower) and open `out/examples/*.blend` in Blender.
 2. Review D18, D20, D21 in DECISIONS.md.
 3. Pick the git author name/email (change before pushing, or history must be rewritten later).
 4. Log out and in once (render/video groups). GPU already works.

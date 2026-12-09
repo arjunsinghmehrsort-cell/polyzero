@@ -1,0 +1,53 @@
+object: well
+polyir_version: 1
+palette: ["#8D99AE", "#6B4226", "#A9714B", "#2B2D42"]
+budget: small
+parts:
+  - name: wall
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 12, size: [1.6, 1.6, 0.8]}
+      - loopcut: {axis: z, position: 0.5}
+      - extrude: {faces: top, distance: -0.1, inset: 0.18}
+  - name: stones
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.22, 0.16, 0.12]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+      - xform: {translate: [0.84, 0, 0.0]}
+      - array: {mode: radial, count: 12, axis: z, angle: 360}
+  - name: water
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 12, size: [1.0, 1.0, 0.02]}
+      - xform: {translate: [0, 0, 0.7]}
+  - name: post
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.14, 0.14, 1.6]}
+      - xform: {translate: [0.72, 0, 0.8]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+  - name: beam
+    color: 1
+    ops:
+      - prim: {type: box, size: [1.7, 0.14, 0.14]}
+      - xform: {translate: [0, 0, 2.3]}
+      - bevel: {edges: all, width: 0.015, segments: 1}
+  - name: roof
+    color: 2
+    ops:
+      - prim: {type: wedge, size: [2.0, 1.5, 0.55]}
+      - xform: {translate: [0, 0, 2.37]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+  - name: crank
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.06, 0.06, 1.5]}
+      - xform: {rotate: [0, 90, 0], translate: [-0.75, 0, 1.75]}
+  - name: bucket
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.3, 0.3, 0.3]}
+      - xform: {translate: [0.4, 0, 1.45]}
+      - taper: {axis: z, factor: 0.8}

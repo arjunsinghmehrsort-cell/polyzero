@@ -8,10 +8,10 @@ from polyzero.judge.checks import check
 from polyzero.kernel import build
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-NAMES = ["barrel", "crate", "street_lamp", "sword", "table"]
+NAMES = ["barrel", "crate", "street_lamp", "sword", "table", "watchtower", "well"]
 
 
-def test_the_five_examples_exist():
+def test_the_examples_exist():
     assert sorted(p.stem for p in EXAMPLES.glob("*.yaml")) == NAMES
 
 

@@ -1,0 +1,57 @@
+object: watchtower
+polyir_version: 1
+palette: ["#8D99AE", "#5C6378", "#A33B3B", "#6B4226", "#F2C14E"]
+budget: medium
+parts:
+  - name: plinth
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 16, size: [3.0, 3.0, 0.5]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - extrude: {faces: side, distance: 0.04, mode: individual, inset: 0.05}
+  - name: tower
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 16, size: [2.4, 2.4, 4.0]}
+      - loopcut: {axis: z, position: 0.25}
+      - loopcut: {axis: z, position: 0.5}
+      - loopcut: {axis: z, position: 0.75}
+      - extrude: {faces: side, distance: 0.04, mode: individual, inset: 0.05}
+      - xform: {translate: [0, 0, 0.5]}
+  - name: battlements
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.32, 0.28, 0.4]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - xform: {translate: [1.1, 0, 4.5]}
+      - array: {mode: radial, count: 16, axis: z, angle: 360}
+  - name: roof
+    color: 2
+    ops:
+      - prim: {type: cone, segments: 16, size: [2.0, 2.0, 1.8]}
+      - loopcut: {axis: z, position: 0.33}
+      - loopcut: {axis: z, position: 0.66}
+      - extrude: {faces: side, distance: 0.03, mode: individual, inset: 0.04}
+      - xform: {translate: [0, 0, 4.5]}
+  - name: pole
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.05, 0.05, 1.0]}
+      - xform: {translate: [0, 0, 6.3]}
+  - name: flag
+    color: 4
+    ops:
+      - prim: {type: box, size: [0.5, 0.03, 0.3]}
+      - xform: {translate: [0.25, 0, 6.95]}
+  - name: door
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.6, 0.2, 1.0]}
+      - extrude: {faces: side_-y, distance: 0.03, inset: 0.06}
+      - xform: {translate: [0, -1.2, 0.5]}
+  - name: windows
+    color: 4
+    ops:
+      - prim: {type: box, size: [0.3, 0.2, 0.6]}
+      - xform: {translate: [0, -1.2, 3.0]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
