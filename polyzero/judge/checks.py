@@ -132,6 +132,125 @@ def _triangles_touch(a, b, tol):
                for i in range(3) for j in range(3))
 
 
+def _edges_cross(a, b, tol):
+    """(n, 3, 3) triangle pairs. True where an edge of a pierces b's interior, strictly."""
+    n = np.cross(b[:, 1] - b[:, 0], b[:, 2] - b[:, 0])
+    length = np.linalg.norm(n, axis=1)
+    ok = length > EPS
+    n = n / np.where(ok, length, 1)[:, None]
+    hit = np.zeros(len(a), dtype=bool)
+    for i in range(3):
+        p, q = a[:, i], a[:, (i + 1) % 3]
+        dp = np.einsum("ij,ij->i", p - b[:, 0], n)
+        dq = np.einsum("ij,ij->i", q - b[:, 0], n)
+        across = ok & (((dp > tol) & (dq < -tol)) | ((dp < -tol) & (dq > tol)))
+        t = dp / np.where(across, dp - dq, 1)
+        x = p + (q - p) * t[:, None]
+        inside = across
+        for k in range(3):
+            edge = b[:, (k + 1) % 3] - b[:, k]
+            edge_length = np.maximum(np.linalg.norm(edge, axis=1), EPS)
+            side = np.einsum("ij,ij->i", np.cross(edge, x - b[:, k]), n) / edge_length
+            inside = inside & (side > tol)
+        hit |= inside
+    return hit
+
+
+def _plane_distances(tri, other):
+    """Unit normal of `other`, and the signed distance of tri's three corners to its plane."""
+    n = np.cross(other[:, 1] - other[:, 0], other[:, 2] - other[:, 0])
+    n = n / np.maximum(np.linalg.norm(n, axis=1), EPS)[:, None]
+    return n, np.einsum("pkj,pj->pk", tri - other[:, :1], n)
+
+
+def _interval(tri, d, direction, tol):
+    """Where a triangle meets the other's plane, as [low, high] along `direction`."""
+    points, valid = [], []
+    for k in range(3):
+        p, q = tri[:, k], tri[:, (k + 1) % 3]
+        dp, dq = d[:, k], d[:, (k + 1) % 3]
+        t = dp / np.where(dp != dq, dp - dq, 1)
+        points.append(p + (q - p) * t[:, None])
+        valid.append(dp * dq < 0)
+        points.append(p)  # a corner lying in the plane
+        valid.append(np.abs(dp) <= tol)
+    along = np.stack([np.einsum("pj,pj->p", pt, direction) for pt in points], axis=1)
+    ok = np.stack(valid, axis=1)
+    return np.where(ok, along, np.inf).min(axis=1), np.where(ok, along, -np.inf).max(axis=1)
+
+
+def _surfaces_cross(a, b, tol):
+    """Each triangle strictly straddles the other's plane and they overlap along the common line.
+
+    Catches symmetric overlaps (copies, mirrors) whose crossings all land on triangle edges.
+    Crossed ridges that touch at one point overlap in a single point, so they pass.
+    """
+    na, d_b = _plane_distances(b, a)  # b's corners against a's plane
+    nb, d_a = _plane_distances(a, b)
+    both = ((d_a.max(axis=1) > tol) & (d_a.min(axis=1) < -tol)
+            & (d_b.max(axis=1) > tol) & (d_b.min(axis=1) < -tol))
+    if not both.any():
+        return False
+    a, b, na, nb, d_a, d_b = a[both], b[both], na[both], nb[both], d_a[both], d_b[both]
+    line = np.cross(na, nb)
+    length = np.linalg.norm(line, axis=1)
+    live = length > 1e-9
+    if not live.any():
+        return False
+    a, b, d_a, d_b, line, length = a[live], b[live], d_a[live], d_b[live], line[live], length[live]
+    line = line / length[:, None]
+    lo_a, hi_a = _interval(a, d_a, line, tol)
+    lo_b, hi_b = _interval(b, d_b, line, tol)
+    return bool((np.minimum(hi_a, hi_b) - np.maximum(lo_a, lo_b) > tol).any())
+
+
+def self_intersects(mesh, tol, chunk=256):
+    """True if two triangles of one mesh cross each other (touching and shared edges are fine)."""
+    index = np.array([(f[0], f[k], f[k + 1]) for f in mesh.faces for k in range(1, len(f) - 1)])
+    tris = mesh.verts[index]
+    # sweep along the longest axis: sort by low end, so each triangle only meets later ones
+    axis = int(np.argmax(mesh.verts.max(axis=0) - mesh.verts.min(axis=0)))
+    order = np.argsort(tris[:, :, axis].min(axis=1), kind="stable")
+    index, tris = index[order], tris[order]
+    low, high = tris.min(axis=1), tris.max(axis=1)
+    reach = np.searchsorted(low[:, axis], high[:, axis] + tol, side="right")
+    count = len(tris)
+    for start in range(0, count, chunk):
+        stop = min(start + chunk, count)
+        end = int(reach[start:stop].max())
+        if end <= start + 1:
+            continue
+        cols = slice(start + 1, end)
+        near = np.ones((stop - start, end - start - 1), dtype=bool)
+        for k in range(3):  # axis by axis: much cheaper than one (rows, cols, 3) array
+            near &= low[start:stop, None, k] <= high[None, cols, k] + tol
+            near &= low[None, cols, k] <= high[start:stop, None, k] + tol
+        near &= np.arange(start + 1, end)[None] > np.arange(start, stop)[:, None]
+        i, j = np.nonzero(near)
+        i, j = i + start, j + start + 1
+        if not len(i):
+            continue
+        equal = index[i][:, :, None] == index[j][:, None, :]  # (pairs, a corner, b corner)
+        keep = equal.sum(axis=(1, 2)) < 2  # triangles sharing an edge never count
+        i, j, equal = i[keep], j[keep], equal[keep]
+        if not len(i):
+            continue
+        a, b = tris[i], tris[j]
+        for first, second, shared in ((a, b, equal.any(axis=2)), (b, a, equal.any(axis=1))):
+            # an edge of `first` can only pierce `second` if its corners are not all on one side
+            n = np.cross(second[:, 1] - second[:, 0], second[:, 2] - second[:, 0])
+            n = n / np.maximum(np.linalg.norm(n, axis=1), EPS)[:, None]
+            d = np.einsum("pkj,pj->pk", first - second[:, :1], n)
+            above = np.where(shared, np.inf, d).min(axis=1) > tol
+            below = np.where(shared, -np.inf, d).max(axis=1) < -tol
+            live = ~(above | below)
+            if live.any() and _edges_cross(first[live], second[live], tol).any():
+                return True
+        if _surfaces_cross(a, b, tol):
+            return True
+    return False
+
+
 def _touch(a, b, tol):
     """a and b are (n, 3, 3) triangle arrays."""
     a_low, a_high = a.min(axis=1), a.max(axis=1)
@@ -178,6 +297,8 @@ def check(parts, program, cfg) -> list:
                 fail(code, part.name)
         if any(volume <= feature ** 3 for volume in _shell_volumes(mesh)):
             fail("inverted_shell", part.name)
+        if self_intersects(mesh, cfg["intersect_tol_m"]):
+            fail("self_intersection", part.name)
 
     # floating: every part must connect to the rest through touching surfaces
     soups = []
