@@ -1,6 +1,6 @@
 # PolyZero — IMPLEMENTATION
 
-Status: **M0 built, waiting for the gate:** advisor PASS, then Arjun's visual check of the 5 examples (`docs/previews/*.png`, `out/examples/*.blend`).
+Status: **M0 built (advisor PASS); pre-M1 list done; M1 planned (§7), step M1.1 next.** Arjun still to check the previews (7) and review D18/D20/D21/D23/D24.
 Full design doc: https://claude.ai/artifact/ENcKRehCa5bUKSQ8quniTt — the essentials are copied here.
 
 ---
@@ -128,8 +128,26 @@ tests/
 - `pytest` green; parity test passes on 1,000 random programs.
 - The 5 example objects open in Blender and look correct (Arjun checks visually).
 
-## 7. M1 — next after M0 (summary)
-Renderer (PyTorch, camera rig, silhouette/depth/normal/colour/part-ID at 128/512 px) → Judge v0 (gates + shape/economy/craft/palette; semantic via SigLIP) → search-only builder (CMA-ES over params + greedy part addition) → **Gate:** rebuild 20 simple props from renders/images recognisably. Also record Meshy/Tripo baseline (D12).
+## 7. M1 — Task List → Implementation Plan → Verification (advisor plan, 9 Dec; D24)
+Renderer → Judge v0 → search-only builder → **D11 kill gate**. One session per step; riskiest first.
+
+### Task List
+- [ ] **M1.1 Renderer spike on ROCm.** `render/raster.py`: pure-PyTorch hard-edge rasteriser (edge functions per tile, z-buffer by `scatter_reduce(amin)` on packed depth+triangle ID); outputs silhouette, depth, normal, colour, part-ID at 128 and 512 px for the full camera rig (D07). `render/raster_np.py`: numpy CPU fallback, same API. No nvdiffrast/pytorch3d (no supported ROCm/gfx1200 path); meshes ≤10k tris. **Pass:** on the 7 examples GPU vs CPU part-ID agree on ≥99.5% of pixels; silhouette IoU vs a Blender Workbench render ≥0.98; all 10 views at 128 px <15 ms on GPU for the watchtower.
+- [ ] **M1.2 Target set and the "recognisable" number.** 20 Tiny/Small props in `targets/m1/*.yaml`, written by Claude (stool, chest, mailbox, bench, … 1–10 parts), held out: the 7 examples are the only tuning set. Freeze with a sha256 manifest before M1.5. Ground truth = kernel renders. Recognisable = mean silhouette IoU over the orbit views at 128 px ≥ T **and** nearest-target identification correct (the rebuild's best mean IoU is with its own target). T = max(0.85, highest IoU between two different props + 0.05); a single-box baseline must score below T. T goes in `default.yaml`. **Pass:** all 20 pass the hard gates; T recorded.
+- [ ] **M1.3 Hidden-triangle gate.** A triangle is visible if, in any rig view, its centroid or a vertex is in frame, faces the camera and its depth ≤ z-buffer + eps (sub-pixel triangles are not counted hidden). **Pass:** 7 examples <10% hidden; a box inside a box fails; a coplanar volume overlap fails (covers the D23 limit); a 0.5 px triangle is not counted hidden.
+- [ ] **M1.4 Judge v0 soft terms.** Shape (silhouette IoU + depth L1 + normal), economy, craft, palette; semantic is a stub (None); weights renormalise over present terms. **Pass:** a target scores itself 1.0 on shape; perturbations lower it monotonically; Judge without self-intersection <20 ms.
+- [ ] **M1.5 CMA-ES refinement** (`cma`, BSD; add to `pyproject.toml`): continuous params on a fixed program structure, discrete params enumerated. **Pass:** on the 7 examples with randomised params, recovers IoU ≥0.95.
+- [ ] **M1.6 Greedy part addition.** Candidates from the residual silhouette (target minus current), try each prim type, CMA-ES each new part, then refine all jointly. Palette = k-means of target colour; part colour = majority colour in its part-ID region. **Pass:** the 7 examples reach ≥T.
+- [ ] **M1.7 D11 gate.** `python -m polyzero.bench.m1_gate`, run blind on the 20 targets.
+
+### Implementation Plan
+- Logic in `render/`, `judge/`, `search/`; contact sheets in `bench/`, apart from the logic. All numbers (views, resolutions, eps, sigma, T, budgets) in `default.yaml`.
+- Inner loop = build (~8 ms) + 128 px render + soft terms. Self-intersection (~40 ms), hidden-triangle gate and 512 px renders only on elites and the final result.
+- If the GPU path fails, use the numpy fallback (slow but correct).
+
+### Verification (D11 gate)
+- ≥16 of 20 props reach IoU ≥ T, ≥18 of 20 identified correctly, every output passes all hard gates, each prop ≤10 min, `pytest` green. A contact sheet (target vs rebuild) is saved for Arjun (not blocking). **Fail = stop and redesign (D11).** The advisor runs the gate before any PASS.
+- Notes: §7's old wording "renders/images" is renders only for the gate (D11). D12 (Meshy/Tripo baseline) stays Arjun's and does not block the gate.
 
 ## 8. Remaining milestones
 M2 procedural generators (3 categories) + imitation policy · M3 MCTS + self-play on props (+100 Elo gate) · M4 Library learning (−20% program length) · M5 taste critic, PolyBench, Elo server, public v0.1 · M6 Rust kernel, more categories, organic ops, Imagine step, texture stage design.
