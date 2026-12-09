@@ -8,13 +8,13 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 
 ## Where we are now (9 Dec 2026, evening)
 - **M0 done** (advisor PASS). **Pre-M1 list done.** **M1.1–M1.4 done, each with advisor PASS:** renderer (D25), 45 game-asset targets in `targets/m1v2/` with T = 0.85 (D26), hidden-geometry gate (D27), Judge v0 soft terms (D28). 366 tests pass.
-- **M1.5 (CMA-ES refinement) is IN PROGRESS.** Done: `cma` 4.6.0 installed in `.venv` and in `pyproject.toml` (Arjun approved; D29), `polyzero/search/cmaes.py` (ask/tell wrapper, `tests/test_cmaes.py`), `polyzero/search/params.py` (extract / write-back with the advisor's encodings, bounds and nudges, `tests/test_params.py`), `refine:` block in default.yaml. The full advisor plan is in IMPLEMENTATION.md §7 under "M1.5 detailed plan".
+- **M1.5 (CMA-ES refinement) is IN PROGRESS.** Step 3 speed fix done (D30, advisor PASS): `build(program, cfg, BuildCache(cfg))`, rigid-move score p95 18.7 ms, pose-moved build p95 0.5 ms; 373 tests pass. Also done: `cma` 4.6.0 installed in `.venv` and in `pyproject.toml` (Arjun approved; D29), `polyzero/search/cmaes.py` (ask/tell wrapper, `tests/test_cmaes.py`), `polyzero/search/params.py` (extract / write-back with the advisor's encodings, bounds and nudges, `tests/test_params.py`), `refine:` block in default.yaml. The full advisor plan is in IMPLEMENTATION.md §7 under "M1.5 detailed plan".
 - **Goal (D29):** PolyZero must run on low-end PCs (weak or no GPU). Prefer light deps, keep CPU paths, measure on CPU too.
 - **Git:** GitHub `main` was pushed by Arjun with `scripts/push_to_github.sh` (wizard: short-lived token, hidden entry, checks the token first, verifies the push). Later commits are local until he runs it again. Author is still the placeholder `Arjun <arjun@users.noreply.invalid>`.
 
 ## Where we left off — exact next step (M1.5, follow the plan in IMPLEMENTATION.md §7)
-1. **Speed fix (step 3 of the plan)** in `kernel/build.py` + `judge/checks.py`: per-part build cache with the pose taken out, `PartMesh.key` / `PartMesh.place`, gate profile keyed by `key`, world-space `soup` out of the cached profile, touch cache keyed by relative placement, skip `analyse` per evaluation. Add bench rows "all parts rigidly moved" (score p95 < 20 ms) and "build, poses moved" (p95 < 5 ms). Measured before: build watchtower 256 ms, cold check 188 ms → ~470 ms per evaluation.
-2. **`search/refine.py`**: stages A (poses) / B (per-part blocks) / C (polish), IPOP, snap step for contact and grounding, D28 final-result rule with full gates on the archive.
+1. ~~Speed fix~~ done (D30).
+2. **NEXT: `search/refine.py`**: stages A (poses) / B (per-part blocks) / C (polish), IPOP, snap step for contact and grounding, D28 final-result rule with full gates on the archive. Advisor notes from the D30 gate: one `BuildCache` per cfg (clear `checks._PROFILES`/`_TOUCHES` if cfg changes); check the start program first and use `cache=None` for that run if only the cached build fails (D30 grid case); elites and the final result go through plain `build()` + full gates, and a KernelError there is a rejection. The rigid-move score p95 is 18.7 ms vs a 20 ms budget: thin margin.
 3. **Discrete enumeration** (segments, array count ±1).
 4. **`bench/refine_examples.py`** (21 runs: 7 examples × seeds 0–2, noise in units, start IoU 0.40–0.88) and pytest (crate + sword, seed 0, ≤ 60 s). Pass: all 21 reach IoU ≥ 0.95 and pass the full gates.
 5. Advisor gate → docs → commit. Then M1.6 (greedy part addition) and M1.7 (D11 gate).
@@ -29,7 +29,6 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 5. D12: run 10 of your prompts on Meshy and Tripo free tiers and save the results (M1 baseline).
 
 ## Last 10 decisions (full list in DECISIONS.md)
-- D20 Parity: Blender runs the same numpy kernel; bmesh is the oracle. **Arjun to review.**
 - D21 Sliver gate judges authored faces. **Arjun to review.**
 - D22 Kernel repairs (clamps too-wide widths, drops empty selections).
 - D23 Self-intersection gate per part.
@@ -38,6 +37,7 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 - D27 Hidden-geometry gate (area-based, contact faces excused).
 - D28 Judge v0 soft terms; final-result rule picks by IoU, not total.
 - D29 Low-end-PC goal; `cma` via a thin wrapper.
+- D30 Speed fix: pre-pose build cache; `analyse` kept; known `coincident_faces` grid case (≤ 0.5%).
 
 ## Known issues
 - Kernel limits: bevel fails on corners with 2+ unselected edges; self-intersection inside a part only guarded for recesses (`pierce`).

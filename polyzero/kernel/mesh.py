@@ -1,4 +1,6 @@
 """Indexed polygon mesh. Standard library and numpy only (also runs inside Blender)."""
+import hashlib
+
 import numpy as np
 
 EPS = 1e-12
@@ -87,6 +89,21 @@ class Mesh:
 
     def copy(self):
         return Mesh(self.verts.copy(), list(self.faces), set(self.seams))
+
+    def moved(self, matrix):
+        """This mesh under a 4x4 transform. Faces and seams are SHARED with self (read-only)."""
+        out = Mesh.__new__(Mesh)
+        out.verts = self.verts @ matrix[:3, :3].T + matrix[:3, 3]
+        out.faces, out.seams = self.faces, self.seams
+        return out
+
+    def digest(self):
+        """Collision-safe content key: 128-bit digest of the vertices and faces."""
+        sizes = np.array([len(f) for f in self.faces], dtype=np.int64)
+        flat = np.array([i for f in self.faces for i in f], dtype=np.int64)
+        data = (np.array(self.verts.shape, dtype=np.int64).tobytes() + self.verts.tobytes()
+                + sizes.tobytes() + flat.tobytes())
+        return hashlib.blake2b(data, digest_size=16).digest()
 
     def points(self, face):
         return self.verts[list(face)]

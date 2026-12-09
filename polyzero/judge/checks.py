@@ -2,12 +2,11 @@
 
 Not covered in M0: self-intersection inside one part (e.g. overlapping array copies).
 """
-import hashlib
 from dataclasses import dataclass
 
 import numpy as np
 
-from ..kernel.mesh import EPS, corner_angles, edge, newell, pairs
+from ..kernel.mesh import EPS, _cross, corner_angles, edge, newell, pairs
 
 
 @dataclass
@@ -61,7 +60,7 @@ def _shell_volumes(mesh):
         for j in fs[1:]:
             parent[_find(parent, j)] = _find(parent, fs[0])
     volumes = {}
-    v = mesh.verts
+    v = mesh.verts - mesh.verts.mean(axis=0)  # centred: an open shell's volume then ignores rigid moves
     for i, face in enumerate(mesh.faces):
         total = sum(float(np.dot(v[face[0]], np.cross(v[face[k]], v[face[k + 1]])))
                     for k in range(1, len(face) - 1)) / 6
@@ -260,15 +259,16 @@ def _pairs_touch(a, b, tol):
     """Vectorised _triangles_touch over m triangle pairs: a, b are (m, 3, 3). -> bool (m,)."""
     hit = np.zeros(len(a), bool)
     for x, y in ((a, b), (b, a)):
-        n = np.cross(y[:, 1] - y[:, 0], y[:, 2] - y[:, 0])
+        n = _cross(y[:, 1] - y[:, 0], y[:, 2] - y[:, 0])
         length = np.linalg.norm(n, axis=1)
         n = n / np.maximum(length, EPS)[:, None]
         ok = length >= EPS
+        edges = [y[:, (i + 1) % 3] - y[:, i] for i in range(3)]
 
         def projects_inside(q):
             inside = ok.copy()
             for i in range(3):
-                inside &= _dot(np.cross(y[:, (i + 1) % 3] - y[:, i], q - y[:, i]), n) >= 0
+                inside &= _dot(_cross(edges[i], q - y[:, i]), n) >= 0
             return inside
 
         height = [_dot(x[:, i] - y[:, 0], n) for i in range(3)]
@@ -321,17 +321,15 @@ _CACHE_LIMIT = 8192
 
 def _key(mesh):
     """Collision-safe content key: 128-bit digest of the vertices and faces."""
-    sizes = np.array([len(f) for f in mesh.faces], dtype=np.int64)
-    flat = np.array([i for f in mesh.faces for i in f], dtype=np.int64)
-    data = (np.array(mesh.verts.shape, dtype=np.int64).tobytes() + mesh.verts.tobytes()
-            + sizes.tobytes() + flat.tobytes())
-    return hashlib.blake2b(data, digest_size=16).digest()
+    return mesh.digest()
 
 
 def _profile(mesh, weld, cfg, key):
     """Everything about one part that does not depend on the other parts (cached by content):
     topology codes (depend on weld, which is in the key), smallest shell volume, and raw per-face
-    measures; every cfg threshold is applied in check(), so a cached profile never goes stale."""
+    measures; every cfg threshold is applied in check(), so a cached profile never goes stale.
+    All of it is unchanged by a rigid move or reflection, so a cached build's pre-pose key works;
+    the world-space triangles are NOT cached, only their vertex index ("index")."""
     key = (key, weld)
     cached = _PROFILES.get(key)
     if cached is not None:
@@ -358,7 +356,7 @@ def _profile(mesh, weld, cfg, key):
             smallest_angle.append(float(min(angles)))
             ratio.append(np.inf)
     index = [(f[0], f[k], f[k + 1]) for f in mesh.faces for k in range(1, len(f) - 1)]
-    profile = {"soup": mesh.verts[np.array(index)], "topology": topology(mesh, weld), "volume": min(_shell_volumes(mesh)),
+    profile = {"index": np.array(index), "topology": topology(mesh, weld), "volume": min(_shell_volumes(mesh)),
                "area": np.array(area), "shortest": np.array(shortest),
                "largest_angle": np.array(largest_angle), "smallest_angle": np.array(smallest_angle),
                "ratio": np.array(ratio)}
@@ -368,13 +366,27 @@ def _profile(mesh, weld, cfg, key):
     return profile
 
 
-def _touching(a, b, soups, keys, weld):
-    cached = _TOUCHES.get((keys[a], keys[b], weld))
+def _inverse(place):
+    """Inverse of an isometry (rotation or reflection + translate); None means identity."""
+    out = np.eye(4)
+    if place is not None:
+        out[:3, :3] = place[:3, :3].T
+        out[:3, 3] = -place[:3, :3].T @ place[:3, 3]
+    return out
+
+
+def _touching(a, b, soups, keys, places, inverses, weld):
+    """Touch is unchanged by moving both parts together, so the key is (content a, content b,
+    b's placement relative to a). Plain builds have no place: keys are world digests, place = I."""
+    other = np.eye(4) if places[b] is None else places[b]
+    relative = (np.round(inverses[a] @ other, 9) + 0.0).tobytes()
+    key = (keys[a], keys[b], relative, weld)
+    cached = _TOUCHES.get(key)
     if cached is None:
         cached = _touch(soups[a], soups[b], weld)
         if len(_TOUCHES) >= _CACHE_LIMIT:
             _TOUCHES.clear()
-        _TOUCHES[keys[a], keys[b], weld] = cached
+        _TOUCHES[key] = cached
     return cached
 
 
@@ -403,12 +415,14 @@ def check(parts, program, cfg, hidden=True, intersect=True) -> list:
         fail("not_grounded", detail=f"lowest point z = {every[:, 2].min():.4f} m")
 
     feature = max(2 * weld, cfg["sliver_min_feature_rel"] * float(np.linalg.norm(extent)))
-    keys = [_key(part.mesh) for part in parts]
+    keys = [_key(part.mesh) if part.key is None else part.key for part in parts]
+    places = [part.place for part in parts]
+    inverses = [_inverse(place) for place in places]
     soups = []
     for part, key in zip(parts, keys):
         mesh = part.mesh
         profile = _profile(mesh, weld, cfg, key)
-        soups.append(profile["soup"])
+        soups.append(mesh.verts[profile["index"]])
         for code in profile["topology"]:
             fail(code, part.name)
         zero = profile["area"] < max(feature ** 2, EPS)
@@ -428,7 +442,7 @@ def check(parts, program, cfg, hidden=True, intersect=True) -> list:
     group = list(range(len(parts)))
     for i in range(len(parts)):
         for j in range(i + 1, len(parts)):
-            if _find(group, i) != _find(group, j) and _touching(i, j, soups, keys, weld):
+            if _find(group, i) != _find(group, j) and _touching(i, j, soups, keys, places, inverses, weld):
                 group[_find(group, j)] = _find(group, i)
     main = max(range(len(parts)), key=lambda i: sum(_find(group, k) == _find(group, i)
                                                     for k in range(len(parts))))

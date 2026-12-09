@@ -36,6 +36,7 @@ selector_normal_cos: 0.7
 grid_snap_m: 0.01
 angle_snap_deg: 7.5
 weld_distance_m: 0.001
+build_cache_limit: 4096           # M1.5 search: pre-pose part meshes kept by kernel.build.BuildCache (cleared when full)
 parity_tolerance: 1.0e-4
 
 # kernel
