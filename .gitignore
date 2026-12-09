@@ -1,0 +1,10 @@
+.venv/
+tools/
+out/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+*.blend1
+*.pt
+checkpoints/
+.claude/settings.local.json

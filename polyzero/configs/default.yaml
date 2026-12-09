@@ -1,0 +1,39 @@
+# All tunable numbers live here.
+polyir_version: 1
+
+budget_tiers:
+  tiny:   {tris: [100, 500],     max_parts: 12}
+  small:  {tris: [500, 2000],    max_parts: 24}
+  medium: {tris: [2000, 5000],   max_parts: 48}
+  large:  {tris: [5000, 10000],  max_parts: 96}
+  huge:   {tris: [10000, 20000], max_parts: 160}
+
+limits:
+  palette_max: 16
+  name_max_len: 64
+  max_ops_per_part: 32
+  segments: [3, 16]
+  rings: [3, 16]
+  icosphere_subdiv: [1, 2]
+  minor_segments: [3, 8]
+  torus_thickness: [0.0, 0.5]   # both ends excluded
+  bevel_segments: [1, 2]
+  array_count: [2, 32]
+  taper_factor_max: 4.0
+
+defaults:                       # filled into ops that leave them out
+  segments: 8
+  minor_segments: 4
+  torus_thickness: 0.25
+  icosphere_subdiv: 1
+  bevel_segments: 1
+  radial_angle: 360.0
+
+canonical_decimals: 4
+
+# used from T3 on
+selector_normal_cos: 0.7
+grid_snap_m: 0.01
+angle_snap_deg: 7.5
+weld_distance_m: 0.001
+parity_tolerance: 1.0e-4

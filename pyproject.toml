@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "polyzero"
+version = "0.0.1"
+description = "Self-improving AI that builds low-poly 3D models in Blender"
+license = "Apache-2.0"
+# 3.11 is Blender 4.5's Python; polyzero.ir must run there too.
+requires-python = ">=3.11"
+# torch is installed separately from the ROCm index (see docs/ENV.md).
+dependencies = ["numpy", "pyyaml"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["polyzero*"]
+
+[tool.setuptools.package-data]
+"polyzero.configs" = ["*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

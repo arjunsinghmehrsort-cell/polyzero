@@ -1,0 +1,17 @@
+object: street_lamp
+polyir_version: 1
+palette: ["#2B2D42", "#F2C14E", "#8D99AE"]
+budget: small
+parts:
+  - name: base
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.5, 0.5, 0.15]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+  - name: pole
+    parent: base
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.08, 0.08, 3.0]}
+      - xform: {translate: [0, 0, 0.15]}
+      - taper: {axis: z, factor: 0.7}

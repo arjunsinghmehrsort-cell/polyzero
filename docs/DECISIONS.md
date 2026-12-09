@@ -1,0 +1,25 @@
+# PolyZero — DECISIONS
+
+Every decision and change request from Arjun, newest last. Format: ID · date · decision · why.
+
+| ID | Date | Decision | Why / notes |
+|---|---|---|---|
+| D01 | 2026-12-09 | Build our own AI that makes 3D models in Blender, trainable on Arjun's PC, that improves over time. | Original goal. |
+| D02 | 2026-12-09 | Scope: **low-poly meshes only, flat colours, no texture in v1**. Texturing is a later, separate stage. | Arjun: "mainly focus on mesh, texture later". |
+| D03 | 2026-12-09 | Aim: be better than Claude (and others) in this ONE niche, like AlphaZero for chess. | Specialist beats generalist in a narrow domain. |
+| D04 | 2026-12-09 | Architecture "PolyZero": model outputs **PolyIR programs** (parts + modelling ops), not raw triangles or free-form Python; fixed Blender compiler builds the mesh. Policy-value network + MCTS search + self-play + growing Library + pluggable Judge. | Clean topology by construction; editable; search improves with compute. |
+| D05 | 2026-12-09 | Open source, base architecture others can extend (plugins for ops, judges, generators, encoders, library packs). Apache-2.0 code. | Arjun wants it open for anyone to improve. |
+| D06 | 2026-12-09 | Triangle budget is an input: Tiny 100–500, Small 500–2k, Medium 2k–5k, Large 5k–10k, Huge 10k–20k (part caps 12/24/48/96/160). Train Tiny–Large first. | Arjun: 1–2k too low for many models. |
+| D07 | 2026-12-09 | Adopt design-review fixes: camera rig (8 orbit + top/bottom + game cam + close-up crops + 64px thumbnail), cleanup ops (merge, cull_hidden, weld), organic ops v1.5 (sweep, loft, lattice), sliver/hidden-tri gates, Imagine step (local text-to-image refs), pose estimation for image targets, style lock, palette lock, kit mode, variations, pivots, colliders, LODs, Gumbel AlphaZero-style search, taste active learning, north-star metric = first-try keep rate (v1.0 target 70%). | Arjun asked for repeated critique from many views until best. |
+| D08 | 2026-12-09 | Develop and train on **Ubuntu** on Arjun's desktop (RX 9060 XT 16 GB, Ryzen 9 5950X, 32 GB RAM). Windows (AMD PyTorch on Windows supports 9060 XT) only as fallback. | Fuller ROCm support on Linux for long runs. |
+| D09 | 2026-12-09 | M0–M2 on home PC. From M3: home PC runs nightly loop; AMD Developer Cloud (MI300X) for big retraining / parallel self-play. Activate credits only at M3. | Credits expire 30 days after activation. |
+| D10 | 2026-12-09 | Do NOT farm credits with multiple/family accounts. Friends may contribute as real contributors on their own accounts (clone repo, run job, push results). Checkpoints on Hugging Face Hub / GitHub Releases, not in git. `contribute.sh` + contributor guide at M3. | Terms of service; protects Sharv Studio reputation. |
+| D11 | 2026-12-09 | Kill checkpoints: end of M1 — search-only builder must rebuild 20 simple props recognisably, else stop/redesign. M3 — self-play must beat M2 by +100 Elo, else keep as search tool. | Limit wasted time to ~2 weeks worst case. |
+| D12 | 2026-12-09 | Before/at M1, Arjun tests 10 of his prompts on Meshy and Tripo free tiers → saved as PolyBench baseline. PolyZero must beat them on props. | Honest bar. |
+| D13 | 2026-12-09 | All implementation happens in **Claude Code** inside Arjun's project folder (`~/polyzero`). | More freedom to run commands. |
+| D14 | 2026-12-09 | Data sources: procedural generators (primary, unlimited); Kenney + Quaternius (CC0); Poly Pizza (filter CC0/CC-BY); Objaverse (CC0/CC-BY only, mostly as render targets); Arjun's own Blender sessions via recorder add-on. Licence recorded per item. | Clean open-source data. |
+| D15 | 2026-12-09 | **Python first** (PyTorch on ROCm, bpy). Rust only later for proven hot paths (search, kernel) via PyO3. Burn (Rust, Vulkan backend) considered but not now. | Faster iteration; Blender is Python. |
+| D16 | 2026-12-09 | Realistic timeline: wk1 M0–M1, wk2–3 M2, wk4–6 M3 (first game-usable props), wk7–10 M4–M5 (v0.1), months 3–6 larger budgets/categories, 6+ organic. Friends' compute can shrink months 3–6 to ~6–8 weeks. | Set expectations. |
+| D17 | 2026-12-09 | Opus advisor designs and reviews; Sonnet builds. | Advisor (`.claude/agents/advisor.md`) reviews the plan before each task, advises after 2–3 failed attempts, and decides PASS/FAIL at milestone gates. Ask Arjun before any sudo command. |
+| D18 | 2026-12-09 | Geometry conventions: prim origin is bottom-centre; `xform` applies scale → rotate (XYZ) → translate; children inherit parent translate + rotate, not scale; part `mirror` copies the whole subtree across the object plane (`name.mirror_x`); `mirror` op symmetrises the part's own mesh (x/y); Blender receives JSON, never YAML. | Advisor design (D17) under Arjun's instruction to follow it. Fixes the floating pole in the street_lamp example. |
+| D19 | 2026-12-09 | While Arjun is away (until 4 pm): work through M0 without waiting; queue anything needing permission or eyes for after. Local commits allowed; no push, no sudo. | Arjun: don't waste time waiting on permission. Git author is a repo-local placeholder (no personal email) until Arjun picks one. |
