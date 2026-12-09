@@ -218,6 +218,7 @@ def bevel(mesh, selected, width, segments, cfg):
         verts.append(point)
         return len(verts) - 1
 
+    bent = set()  # faces sharing a corner moved along several edges: may no longer be flat
     corner = {}   # (face, old vertex) -> new vertex
     sectors = {}  # old vertex -> [new vertex, ...] in rotation order
     middle = {}   # (old vertex, {sector a, sector b}) -> vertex
@@ -248,8 +249,24 @@ def bevel(mesh, selected, width, segments, cfg):
                 if sine < 1e-6 or width / sine >= 0.5 * np.linalg.norm(along):
                     raise KernelError("bevel_too_wide")
                 position = p + width / sine * u
-            else:
-                raise KernelError("bevel_complex_corner")
+            else:  # 2+ unselected edges: slide along their mean direction
+                units = [unit(mesh.verts[x] - p) for x in inside]
+                total = np.sum(units, axis=0)
+                if np.linalg.norm(total) < 1e-6:
+                    raise KernelError("bevel_complex_corner", "edges cancel out")
+                u = total / np.linalg.norm(total)
+                if min(float(np.dot(u, d)) for d in units) <= 0.1:
+                    raise KernelError("bevel_complex_corner", "edges spread too wide")
+                angles = [np.arccos(np.clip(np.dot(u, unit(mesh.verts[x] - p)), -1, 1))
+                          for x in (a, b)]
+                sine = np.sin(sum(angles) / 2)
+                if sine < 1e-6:
+                    raise KernelError("bevel_too_wide")
+                position = p + width / sine * u
+                if any(np.dot(position - p, d) >= 0.5 * np.linalg.norm(mesh.verts[x] - p)
+                       for x, d in zip(inside, units)):
+                    raise KernelError("bevel_too_wide")
+                bent.update(face for face, _, _ in run)
             new = add(position)
             sectors[v].append(new)
             for face, _, _ in run:
@@ -258,8 +275,14 @@ def bevel(mesh, selected, width, segments, cfg):
     faces = []
     for i, face in enumerate(mesh.faces):
         moved = tuple(corner.get((i, v), v) for v in face)
-        _check_not_inverted(mesh.points(face), np.array([verts[k] for k in moved]),
-                            "bevel_too_wide")
+        new_points = np.array([verts[k] for k in moved])
+        _check_not_inverted(mesh.points(face), new_points, "bevel_too_wide")
+        if i in bent and len(moved) > 3:
+            normal = newell(new_points)
+            length = np.linalg.norm(normal)
+            if length < EPS or np.abs((new_points - new_points.mean(axis=0))
+                                      @ (normal / length)).max() > cfg["planar_tol_m"]:
+                raise KernelError("bevel_complex_corner", "face would bend")
         faces.append(moved)
 
     def mid(v, a, b):

@@ -8,6 +8,7 @@ from helpers import (CFG, box_of, closed, mesh, part, prim, program, volume, xfo
 from polyzero import ir
 from polyzero.ir.random_program import random_program
 from polyzero.kernel import KernelError, build, ops, selectors
+from polyzero.kernel.mesh import Mesh
 
 LAMP = Path(__file__).parent / "data" / "street_lamp.yaml"
 TYPES = ["box", "wedge", "cyl", "cone", "uvsphere", "icosphere", "torus"]
@@ -331,3 +332,63 @@ def test_clamp_below_the_floor_is_a_dropped_no_op():
 def test_extrude_with_too_wide_inset_is_clamped():
     m = mesh(prim(), {"extrude": {"faces": "top", "distance": 0.2, "inset": 0.9}})
     assert closed(m) and volume(m) > 1
+
+
+# --- bevel corners with several unselected edges (pre-M1 #3) ---
+@pytest.mark.parametrize("segments", [1, 2])
+@pytest.mark.parametrize("ring", ["ring_1", "top_ring", "bottom_ring"])
+def test_bevel_ring_on_icosphere_sound_or_clean_refusal(ring, segments):
+    base = mesh(prim("icosphere", size=(1, 1, 1), subdiv=2))
+    try:
+        m = mesh(prim("icosphere", size=(1, 1, 1), subdiv=2), bevel(ring, 0.02, segments))
+    except KernelError as e:
+        assert e.code in {"bevel_complex_corner", "bevel_too_wide", "empty_selection",
+                          "bevel_open_end"}
+        return
+    assert closed(m)
+    assert 0 < volume(m) <= volume(base) + 1e-9
+
+
+def test_bevel_icosphere_latitude_ring_actually_builds():
+    base = mesh(prim("icosphere", size=(1, 1, 1), subdiv=2))
+    m = mesh(prim("icosphere", size=(1, 1, 1), subdiv=2), bevel("top_ring", 0.02, 1))
+    assert closed(m) and len(m.verts) > len(base.verts)
+    assert volume(m) < volume(base)
+
+
+def _sides_extruded():
+    return mesh(prim(), {"extrude": {"faces": "side", "distance": 0.2, "mode": "individual"}})
+
+
+def test_bevel_corner_with_flat_quads_builds():
+    # each top corner has 2 unselected edges and quad faces; by symmetry they stay flat
+    base = _sides_extruded()
+    m = mesh(prim(), {"extrude": {"faces": "side", "distance": 0.2, "mode": "individual"}},
+             bevel("top_ring", 0.02, 1))
+    assert closed(m) and 0 < volume(m) < volume(base)
+
+
+def test_bevel_corner_whose_quad_would_bend_is_refused():
+    m = _sides_extruded()
+    verts = m.verts.copy()
+    verts[4, 2] += 0.05  # lift one corner so its quads are no longer flat after the slide
+    with pytest.raises(KernelError) as e:
+        ops.bevel(Mesh(verts, m.faces, m.seams), selectors.edges(m, "top_ring", CFG), 0.02, 1, CFG)
+    assert (e.value.code, e.value.detail) == ("bevel_complex_corner", "face would bend")
+
+
+def test_bevel_corner_with_spread_out_edges_is_refused():
+    m = mesh(prim("icosphere", size=(1, 1, 1), subdiv=2))
+    verts = m.verts + np.random.default_rng(0).normal(0, 0.12, m.verts.shape)
+    with pytest.raises(KernelError) as e:
+        ops.bevel(Mesh(verts, m.faces, m.seams), selectors.edges(m, "top_ring", CFG), 0.01, 1, CFG)
+    assert (e.value.code, e.value.detail) == ("bevel_complex_corner", "edges spread too wide")
+
+
+def test_bevel_complex_corner_refuses_when_edges_cancel(monkeypatch):
+    # a corner whose unselected edges point in opposite directions has no sensible slide direction
+    m = mesh(prim("icosphere", size=(1, 1, 1), subdiv=2))
+    monkeypatch.setattr(ops.np, "sum", lambda a, axis=None: np.zeros(3))
+    with pytest.raises(KernelError) as e:
+        ops.bevel(m, selectors.edges(m, "top_ring", CFG), 0.02, 1, CFG)
+    assert (e.value.code, e.value.detail) == ("bevel_complex_corner", "edges cancel out")
