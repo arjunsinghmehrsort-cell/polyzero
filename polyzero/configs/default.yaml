@@ -40,6 +40,10 @@ parity_tolerance: 1.0e-4
 
 # kernel
 planar_tol_m: 1.0e-5
+width_clamp:                    # D22: too-wide inset/bevel is shrunk, not rejected
+  factor: 0.45                  # share of the largest width that still builds (keeps D21 slivers away)
+  min_m: 0.005                  # below this the op is dropped as a no-op
+  steps: 12                     # bisection steps
 extrude_max_residual: 0.25      # as a share of the distance
 extrude_max_miter: 4.0          # longest vertex move, in distances
 

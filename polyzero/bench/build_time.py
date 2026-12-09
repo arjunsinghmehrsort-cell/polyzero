@@ -20,9 +20,9 @@ for _ in range(300):
     s=time.perf_counter()
     try: parts=build(prog,cfg)
     except Exception as e:
-        fails[str(e)[:30]]+=1; continue
+        fails[getattr(e,'code',str(e)[:30])]+=1; continue
     b.append(time.perf_counter()-s)
     s=time.perf_counter(); check(parts,prog,cfg); c.append(time.perf_counter()-s)
 import statistics as st
 print("random ok",len(b),"median build %.2f ms"%(st.median(b)*1e3),"median check %.2f ms"%(st.median(c)*1e3))
-print(fails.most_common(5))
+print('failed %d/300'%sum(fails.values()), fails.most_common(6))

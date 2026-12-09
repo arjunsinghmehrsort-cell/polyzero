@@ -9,7 +9,7 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 ## Where we are now (9 Dec 2026)
 - **M0 is built and committed (T0–T7)**: PolyIR, Python kernel, validity checks, Blender compiler, parity test, 5 example objects. 292 tests pass. Parity: 1,000 programs, 0 mismatches. PyTorch 2.14.1 ROCm sees the RX 9060 XT.
 - **Advisor gate for M0: PASS** (commit f05137d). **M0 is not closed until Arjun** has done the visual check and reviewed D18/D20/D21.
-- **Git:** local repo on `main`, 5 commits on top of GitHub's "Initial commit". Remote `origin` = https://github.com/arjunsinghmehrsort-cell/polyzero.git. **NOT PUSHED YET.** Arjun gave permission to push. Claude can't type the login, so Arjun runs the push himself (see "Where we left off").
+- **Git:** local repo on `main`, 5 commits on top of GitHub's "Initial commit". Remote `origin` = https://github.com/arjunsinghmehrsort-cell/polyzero.git. **NOT PUSHED YET (connector has read-only access, 403; Arjun is fixing it or will `git push` himself).** Arjun gave permission to push. Claude can't type the login, so Arjun runs the push himself (see "Where we left off").
 - Author on commits is a placeholder: `Arjun <arjun@users.noreply.invalid>`.
 
 ## Where we left off — exact next step
@@ -19,9 +19,9 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 3. **M1** (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 20 simple props). Advisor plans it first. Do first the advisor's pre-M1 list (below).
 
 ## Advisor's list before M1
-**Order (advisor, 9 Dec): 6 (done), 2, 3, 4, 5. Next: item 2.** Item 1 is DONE: build 16→8 ms (crate), `python -m polyzero.bench.build_time`; don't defer `finalize` (changes output). Traps — #6: shells = connected components after weld, match by sorted (volume, centroid). #2: clamp to ~0.45 of the face limit, log a new D-number, empty selection → decide error vs dropped no-op, re-measure failures (<10%). #3: test icosphere + cylinder caps. #4: in judge checks with a broadphase, skip triangle pairs sharing a vertex/edge. #5: new examples must pass #4.
+**Order (advisor, 9 Dec): 6 (done), 2 (done, D22), 3, 4, 5. Next: item 3.** Item 1 is DONE: build 16→8 ms (crate), `python -m polyzero.bench.build_time`; don't defer `finalize` (changes output). Traps — #6: shells = connected components after weld, match by sorted (volume, centroid). #2: clamp to ~0.45 of the face limit, log a new D-number, empty selection → decide error vs dropped no-op, re-measure failures (<10%). #3: test icosphere + cylinder caps. #4: in judge checks with a broadphase, skip triangle pairs sharing a vertex/edge. #5: new examples must pass #4.
 1. ~~Measure kernel build time~~ (done)
-2. 40.6% of random programs fail to build (inset_too_wide, empty_selection): cheap selection check, clamp inset/bevel width.
+2. ~~40.6% of random programs fail to build~~ (done, D22: now 23% in the bench, 17% in the parity generator; parity 1,000 programs 0 mismatches; advisor reviewed, 3 fixes applied). Top remaining: bevel_complex_corner (item 3), coincident_faces, no_cut.
 3. Bevel corners with 2+ unselected edges (`bevel_complex_corner`).
 4. Self-intersection check inside a part (needed by the M1 hidden-triangle gate).
 5. Add one Small and one Medium example (all five are Tiny).

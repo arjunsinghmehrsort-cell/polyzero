@@ -91,10 +91,10 @@ def test_face_and_edge_selector_counts():
     {"bevel": {"edges": "ring_5", "width": 0.1}},
     {"extrude": {"faces": "top", "distance": 0.1}},
 ], ids=["ring_out_of_range", "cone_has_no_top"])
-def test_empty_selection_is_an_error(op):
-    with pytest.raises(KernelError) as e:
-        mesh(prim("cone"), op)
-    assert (e.value.part, e.value.op_index, e.value.code) == ("a", 1, "empty_selection")
+def test_empty_selection_is_a_dropped_no_op(op):  # D22
+    before = mesh(prim("cone"))
+    after = mesh(prim("cone"), op)
+    assert after.faces == before.faces and np.array_equal(after.verts, before.verts)
 
 
 def extrude(faces, distance, **extra):
@@ -130,8 +130,10 @@ def test_inset():
     assert closed(m) and volume(m) == approx(1)
     areas = sorted(m.area(f) for f in m.faces)
     assert any(a == approx(0.64) for a in areas)
-    with pytest.raises(KernelError):
-        mesh(prim(), {"inset": {"faces": "top", "width": 0.6}})
+    wide = mesh(prim(), {"inset": {"faces": "top", "width": 0.6}})  # D22: clamped
+    assert closed(wide) and volume(wide) == approx(1)
+    top = max(wide.faces, key=lambda f: wide.points(f)[:, 2].mean())
+    assert wide.area(top) == pytest.approx(0.55 ** 2, rel=1e-2)  # widest is 0.5 wide; we use 0.45 of it
 
 
 def bevel(edges, width, segments=1):
@@ -161,8 +163,7 @@ def test_bevel_errors():
     box = mesh(prim())
     with pytest.raises(KernelError):
         ops.bevel(box, {next(iter(selectors.edges(box, "all", CFG)))}, 0.1, 1, CFG)
-    with pytest.raises(KernelError):
-        mesh(prim(), bevel("all", 0.6))
+    assert closed(mesh(prim(), bevel("all", 0.6)))  # D22: clamped
 
 
 def test_loopcut():
@@ -313,3 +314,20 @@ def test_recess_through_the_far_side_is_an_error():
         mesh(prim("wedge", (0.95, 0.93, 1.12)),
              extrude("side_-y", -0.14, inset=0.06))
     assert e.value.code == "pierce"
+
+
+def test_clamped_inset_is_deterministic():
+    ops_ = {"inset": {"faces": "top", "width": 0.6}}
+    assert np.array_equal(mesh(prim(), ops_).verts, mesh(prim(), ops_).verts)
+
+
+def test_clamp_below_the_floor_is_a_dropped_no_op():
+    thin = prim(size=[0.02, 0.02, 1.0])  # widest inset is under 0.01, so 0.45x is under 5 mm
+    before = mesh(thin)
+    after = mesh(thin, {"inset": {"faces": "top", "width": 0.5}})
+    assert after.faces == before.faces and np.array_equal(after.verts, before.verts)
+
+
+def test_extrude_with_too_wide_inset_is_clamped():
+    m = mesh(prim(), {"extrude": {"faces": "top", "distance": 0.2, "inset": 0.9}})
+    assert closed(m) and volume(m) > 1

@@ -19,7 +19,51 @@ class PartMesh:
     frame: np.ndarray  # 4x4 rigid transform: the part's pivot
 
 
+_TOO_WIDE = {"inset_too_wide", "bevel_too_wide"}
+
+
+def _clamped(run, width, cfg, mesh):
+    """run(width) -> result. If width is too wide, use factor x the widest that builds (D22).
+
+    Returns None (the op becomes a no-op) when the clamped width is below the floor or fails.
+    The floor is the larger of min_m, the D21 sliver feature size and twice the weld distance.
+    """
+    try:
+        return run(width)
+    except KernelError as e:
+        if e.code not in _TOO_WIDE:
+            raise
+    c = cfg["width_clamp"]
+    low, high = 0.0, width  # low builds (zero is a no-op), high does not
+    for _ in range(c["steps"]):
+        mid = (low + high) / 2
+        try:
+            run(mid)
+            low = mid
+        except KernelError:  # any failure at a width the program never asked for means "too wide"
+            high = mid
+    diagonal = float(np.linalg.norm(mesh.verts.max(axis=0) - mesh.verts.min(axis=0)))
+    floor = max(c["min_m"], cfg["sliver_min_feature_rel"] * diagonal, 2 * cfg["weld_distance_m"])
+    use = low * c["factor"]
+    if use < floor:
+        return None
+    try:
+        return run(use)
+    except KernelError:
+        return None
+
+
 def apply(mesh, op, cfg):
+    """Run one op. Empty selections and too-wide insets/bevels are repaired, not errors (D22)."""
+    try:
+        return _apply(mesh, op, cfg)
+    except KernelError as e:
+        if e.code == "empty_selection" and op.kind in ("inset", "extrude", "bevel"):
+            return mesh
+        raise
+
+
+def _apply(mesh, op, cfg):
     p = op.params
     if op.kind == "xform":
         return ops.xform(mesh, p)
@@ -28,15 +72,20 @@ def apply(mesh, op, cfg):
     if op.kind == "loopcut":
         return ops.loopcut(mesh, p["axis"], p["position"], cfg)
     if op.kind == "inset":
-        return ops.inset(mesh, selectors.faces(mesh, p["faces"], cfg), p["width"])[0]
+        chosen = selectors.faces(mesh, p["faces"], cfg)
+        out = _clamped(lambda w: ops.inset(mesh, chosen, w)[0], p["width"], cfg, mesh)
+        return mesh if out is None else out
     if op.kind == "extrude":
         chosen = selectors.faces(mesh, p["faces"], cfg)
         if p["inset"] > 0:
-            mesh, chosen = ops.inset(mesh, chosen, p["inset"])
+            both = _clamped(lambda w: ops.inset(mesh, chosen, w), p["inset"], cfg, mesh)
+            if both is not None:
+                mesh, chosen = both
         return ops.extrude(mesh, chosen, p["distance"], p["mode"], cfg)
     if op.kind == "bevel":
-        return ops.bevel(mesh, selectors.edges(mesh, p["edges"], cfg),
-                         p["width"], p["segments"], cfg)
+        chosen = selectors.edges(mesh, p["edges"], cfg)
+        out = _clamped(lambda w: ops.bevel(mesh, chosen, w, p["segments"], cfg), p["width"], cfg, mesh)
+        return mesh if out is None else out
     if op.kind == "mirror":
         return ops.mirror(mesh, p["axis"], cfg)
     return ops.array(mesh, p)

@@ -47,8 +47,9 @@ def test_compile_writes_blend_and_glb(tmp_path):
 
 def test_compile_reports_geometry_errors(tmp_path):
     source = tmp_path / "bad.yaml"
-    ir.save(program(part("a", [prim(), {"inset": {"faces": "top", "width": 0.9}}])), source)
-    with pytest.raises(run.BlenderError, match="inset_too_wide"):
+    ir.save(program(part("a", [prim(), {"loopcut": {"axis": "z", "position": 0.5}},
+                                   {"loopcut": {"axis": "z", "position": 0.5}}])), source)
+    with pytest.raises(run.BlenderError, match="no_cut"):
         run.compile_program(source, [tmp_path / "x.glb"], CFG)
 
 
