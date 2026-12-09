@@ -13,7 +13,7 @@ open source, trainable on his own PC. Design went through 4 critique rounds (art
 ## Where we are now
 - Design complete (v2, after review). **M0 built** (T0–T7): IR, kernel, checks, Blender compiler, parity, 5 examples. See IMPLEMENTATION.md.
 - Waiting on: advisor PASS for the M0 gate, and Arjun's visual check (`docs/previews/*.png`, open `out/examples/*.blend`). Arjun also reviews D18, D20, D21, and picks a git author name/email (repo-local placeholder now).
-- Local git repo on `main` (2026-12-09). No remote. Commit only when Arjun asks; never push without their say.
+- Git repo on `main`; remote `origin` = github.com/arjunsinghmehrsort-cell/polyzero (Arjun gave the URL and go-ahead 2026-12-09). Local history sits on top of GitHub's "Initial commit"; Arjun runs `git push -u origin main` himself (no saved login on this PC; Claude never types credentials). Commit only when Arjun asks; never force-push.
 
 ## Where we left off — exact next step
 **M0 gate, then M1 (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 20 simple props).** Advisor plans M1 first. Arjun does D12 (10 prompts on Meshy/Tripo) around M1. Log out/in once so the `render`/`video` groups apply (GPU already works).
