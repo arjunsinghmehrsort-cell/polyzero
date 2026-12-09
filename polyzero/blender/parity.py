@@ -43,10 +43,44 @@ def _generate(count, cfg):
     return entries
 
 
-def _volume(mesh):
-    v = mesh.verts - mesh.verts.mean(axis=0)
-    return sum(float(np.dot(v[f[0]], np.cross(v[f[i]], v[f[i + 1]])))
-               for f in mesh.faces for i in range(1, len(f) - 1)) / 6
+def _shells(mesh):
+    """[(signed volume, centroid)] per edge-connected shell of the kernel mesh."""
+    parent = list(range(len(mesh.faces)))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for fs in mesh.edge_faces().values():
+        for j in fs[1:]:
+            parent[find(j)] = find(fs[0])
+    groups = {}
+    for i in range(len(mesh.faces)):
+        groups.setdefault(find(i), []).append(i)
+    out = []
+    for ids in groups.values():
+        volume = sum(float(np.dot(mesh.verts[f[0]], np.cross(mesh.verts[f[k]], mesh.verts[f[k + 1]])))
+                     for f in (mesh.faces[i] for i in ids) for k in range(1, len(f) - 1)) / 6
+        used = sorted({v for i in ids for v in mesh.faces[i]})
+        out.append((volume, mesh.verts[used].mean(axis=0)))
+    return out
+
+
+def shells_match(ours, theirs, tol):
+    """Pair shells by volume and centroid, not by index; every shell needs a partner."""
+    theirs = [(v, np.array(c)) for v, c in theirs]
+    if len(ours) != len(theirs):
+        return False
+    for volume, centre in ours:
+        for k, (v, c) in enumerate(theirs):
+            if abs(volume - v) <= tol * max(1.0, abs(volume)) and np.abs(centre - c).max() <= tol:
+                del theirs[k]
+                break
+        else:
+            return False
+    return True
 
 
 def _compare_part(part, codes, got, accepted, tol):
@@ -67,8 +101,8 @@ def _compare_part(part, codes, got, accepted, tol):
         areas = np.array([mesh.area(f) for f in mesh.faces])
         if np.abs(areas - got["areas"]).max() > tol * max(1.0, areas.max()):
             bad.append("areas")
-        volume = _volume(mesh)
-        if abs(volume - got["volume"]) > tol * max(1.0, abs(volume)):
+        theirs = [(v, matrix[:3, :3] @ np.array(c) + matrix[:3, 3]) for v, c in got["shells"]]
+        if not shells_match(_shells(mesh), theirs, tol):
             bad.append("volume")
         if got["bad_edges"] or got["bad_verts"]:
             bad.append("bmesh_non_manifold")

@@ -13,6 +13,30 @@ from polyzero.blender.compile import create_objects, export  # noqa: E402
 from polyzero.kernel import KernelError, build  # noqa: E402
 
 
+def shells(bm):
+    """[(signed volume, centroid)] per edge-connected shell, from bmesh's own connectivity."""
+    seen, out = set(), []
+    for start in bm.faces:
+        if start.index in seen:
+            continue
+        seen.add(start.index)
+        stack, volume, points = [start], 0.0, set()
+        while stack:
+            face = stack.pop()
+            vs = [v.co for v in face.verts]
+            points.update(face.verts)
+            for k in range(1, len(vs) - 1):
+                volume += vs[0].dot(vs[k].cross(vs[k + 1])) / 6
+            for edge in face.edges:
+                for other in edge.link_faces:
+                    if other.index not in seen:
+                        seen.add(other.index)
+                        stack.append(other)
+        centre = [sum(v.co[a] for v in points) / len(points) for a in range(3)]
+        out.append((volume, centre))
+    return out
+
+
 def read_back(obj):
     """Raw mesh data, then Blender's own opinion of it (bmesh)."""
     data = obj.data
@@ -30,7 +54,7 @@ def read_back(obj):
     out["bad_edges"] = any(not (e.is_manifold and e.is_contiguous) for e in bm.edges)
     out["bad_verts"] = any(not v.is_manifold for v in bm.verts)
     out["areas"] = [f.calc_area() for f in bm.faces]
-    out["volume"] = bm.calc_volume(signed=True)
+    out["shells"] = shells(bm)
     before = [f.normal.copy() for f in bm.faces]
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
     bm.normal_update()

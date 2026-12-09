@@ -2,7 +2,7 @@
 import numpy as np
 
 from helpers import CFG, mesh, prim
-from polyzero.blender.parity import _compare_part
+from polyzero.blender.parity import _compare_part, _shells
 from polyzero.kernel import PartMesh
 
 
@@ -10,6 +10,8 @@ def blender_view(m, **over):
     """What Blender would report for mesh m."""
     got = {"name": "p", "parent": None, "matrix": np.eye(4).tolist(), "verts": m.verts.tolist(),
            "faces": [list(f) for f in m.faces], "seams": sorted(list(e) for e in m.seams),
+           "shells": [[v, c.tolist()] for v, c in _shells(m)],
+           "areas": [m.area(f) for f in m.faces],
            "bad_edges": False, "bad_verts": False, "flipped": 0}
     return {**got, **over}
 
@@ -43,3 +45,25 @@ def test_a_reordered_face_is_reported():
     got = blender_view(m)
     got["faces"][0] = got["faces"][0][1:] + got["faces"][0][:1]
     assert compare(m, got, []) == ["faces"]
+
+
+def two_shells():
+    a, b = mesh(prim()), mesh(prim())
+    b.verts = b.verts + [3.0, 0, 0]
+    from polyzero.kernel.mesh import combine
+    return combine([a, b])
+
+
+def test_matching_shells_pass_in_any_order():
+    m = two_shells()
+    got = blender_view(m)
+    got["shells"].reverse()
+    assert compare(m, got, [], accepted=True) == []
+
+
+def test_a_wrong_shell_volume_is_reported_even_if_the_total_matches():
+    m = two_shells()
+    got = blender_view(m)
+    got["shells"][0][0] += 0.2
+    got["shells"][1][0] -= 0.2
+    assert compare(m, got, [], accepted=True) == ["volume"]
