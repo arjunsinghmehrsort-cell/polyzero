@@ -37,3 +37,14 @@ grid_snap_m: 0.01
 angle_snap_deg: 7.5
 weld_distance_m: 0.001
 parity_tolerance: 1.0e-4
+
+# kernel
+planar_tol_m: 1.0e-5
+extrude_max_residual: 0.25      # as a share of the distance
+extrude_max_miter: 4.0          # longest vertex move, in distances
+
+# hard gates
+sliver_min_corner_deg: 5.0      # faces with 4+ corners
+sliver_max_corner_deg: 175.0
+sliver_min_feature_rel: 1.0e-3  # x bounding-box diagonal; never below 2 x weld
+size_bounds: {min_extent_m: 0.02, max_extent_m: 50.0, ground_tol_m: 0.01}
