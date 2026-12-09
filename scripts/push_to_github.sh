@@ -253,7 +253,26 @@ stage "Push"
 say "The token is typed hidden, kept only in memory for this run, never written"
 say "to a file, never put in the URL or git config, and forgotten when we finish."
 ask_secret GH_PUSH_TOKEN "Paste the token:"
+GH_PUSH_TOKEN="${GH_PUSH_TOKEN//[[:space:]]/}"   # drop stray spaces/newlines from pasting
 [[ -n "$GH_PUSH_TOKEN" ]] || { warn "No token entered. Nothing was pushed."; exit 1; }
+say "Token received: ${#GH_PUSH_TOKEN} characters, starts with '${GH_PUSH_TOKEN:0:11}' (nothing else is shown)."
+# Test the token against GitHub before pushing (token goes via stdin, not the command line).
+BODY=$(mktemp); trap 'rm -f "$BODY"; cleanup' EXIT
+CODE=$(printf 'header = "Authorization: Bearer %s"\n' "$GH_PUSH_TOKEN" \
+  | curl -sS -K - -o "$BODY" -w '%{http_code}' "https://api.github.com/repos/$GH_OWNER/$GH_REPO" || echo "000")
+if [[ "$CODE" == "200" ]] && grep -q '"push": *true' "$BODY"; then
+  say "${GREEN}✓ GitHub accepts this token and it can write to $GH_OWNER/$GH_REPO.${RESET}"
+elif [[ "$CODE" == "200" ]]; then
+  warn "The token can see the repo but cannot push. Set Contents to 'Read and write'."; exit 1
+elif [[ "$CODE" == "401" ]]; then
+  warn "GitHub says 401: the token is wrong, expired or revoked. Copy it again in full"
+  warn "(fine-grained tokens start github_pat_ and are about 93 characters), or make a new one."; exit 1
+elif [[ "$CODE" == "404" ]]; then
+  warn "GitHub says 404: this token cannot see $GH_OWNER/$GH_REPO. It was not given access to"
+  warn "this repository (or belongs to another account). Recreate it with the repo selected."; exit 1
+else
+  warn "Unexpected answer from GitHub (HTTP $CODE). Check your internet connection and retry."; exit 1
+fi
 confirm "Push $AHEAD commit(s) to $GH_OWNER/$GH_REPO ($BRANCH)? (normal push, never forced)" \
   || { say "Stopped. Nothing was pushed."; exit 1; }
 ASKPASS=$(mktemp); chmod 700 "$ASKPASS"
