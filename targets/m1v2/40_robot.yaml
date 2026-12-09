@@ -1,0 +1,62 @@
+object: robot
+polyir_version: 1
+palette: ["#B8C0CC", "#3A5BA0", "#C0392B"]
+budget: small
+parts:
+  - name: foot
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.26, 0.34, 0.1]}
+      - xform: {translate: [0.16, 0.03, 0.0]}
+  - name: leg
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.14, 0.14, 0.4]}
+      - xform: {translate: [0.16, 0, 0.1]}
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.6, 0.4, 0.55]}
+      - bevel: {edges: top_ring, width: 0.05, segments: 1}
+      - xform: {translate: [0, 0, 0.5]}
+  - name: chest
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.3, 0.04, 0.2]}
+      - xform: {translate: [0, -0.21, 0.7]}
+  - name: shoulder
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: uvsphere, size: [0.16, 0.16, 0.16], segments: 6}
+      - xform: {translate: [0.38, 0, 0.88]}
+  - name: arm
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.12, 0.12, 0.5]}
+      - xform: {translate: [0.42, 0, 0.4]}
+  - name: head
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.34, 0.3, 0.28]}
+      - bevel: {edges: all, width: 0.04, segments: 1}
+      - xform: {translate: [0, 0, 1.05]}
+  - name: eye
+    color: 2
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.08, 0.04, 0.06]}
+      - xform: {translate: [0.08, -0.16, 1.15]}
+  - name: antenna
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.03, 0.03, 0.2], segments: 6}
+      - xform: {translate: [0, 0, 1.33]}
+  - name: bulb
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.07, 0.07, 0.07], segments: 6}
+      - xform: {translate: [0, 0, 1.52]}

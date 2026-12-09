@@ -1,0 +1,35 @@
+object: burger
+polyir_version: 1
+palette: ["#D9A441", "#6B3A1E", "#4FAE4F", "#F2C14E", "#C0392B"]
+budget: tiny
+parts:
+  - name: bun_low
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.6, 0.6, 0.12], segments: 12}
+      - bevel: {edges: bottom_ring, width: 0.03, segments: 2}
+  - name: patty
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.62, 0.62, 0.12], segments: 12}
+      - xform: {translate: [0, 0, 0.12]}
+  - name: lettuce
+    color: 2
+    ops:
+      - prim: {type: cyl, size: [0.68, 0.68, 0.04], segments: 8}
+      - xform: {translate: [0, 0, 0.24]}
+  - name: cheese
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.58, 0.58, 0.03]}
+      - xform: {rotate: [0, 0, 45], translate: [0, 0, 0.28]}
+  - name: tomato
+    color: 4
+    ops:
+      - prim: {type: cyl, size: [0.5, 0.5, 0.05], segments: 10}
+      - xform: {translate: [0, 0, 0.31]}
+  - name: bun_top
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.62, 0.62, 0.3], segments: 12}
+      - xform: {translate: [0, 0, 0.34]}

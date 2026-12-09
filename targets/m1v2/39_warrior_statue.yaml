@@ -1,0 +1,49 @@
+object: warrior_statue
+polyir_version: 1
+palette: ["#8D99AE", "#5C6378"]
+budget: tiny
+parts:
+  - name: plinth
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.8, 0.8, 0.3]}
+      - bevel: {edges: top_ring, width: 0.04, segments: 2}
+  - name: leg
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.16, 0.18, 0.55]}
+      - xform: {translate: [0.12, 0, 0.3]}
+  - name: torso
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.5, 0.26, 0.5]}
+      - taper: {axis: z, factor: 1.2}
+      - xform: {translate: [0, 0, 0.85]}
+  - name: shoulder
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: uvsphere, size: [0.18, 0.18, 0.18], segments: 6}
+      - xform: {translate: [0.3, 0, 1.2]}
+  - name: arm
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.12, 0.12, 0.45]}
+      - xform: {translate: [0.3, 0, 0.85]}
+  - name: head
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.2, 0.2, 0.24], segments: 8}
+      - xform: {translate: [0, 0, 1.35]}
+  - name: sword
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.05, 0.03, 0.9]}
+      - xform: {translate: [0.3, -0.1, 0.85]}
+  - name: shield
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.4, 0.4, 0.05], segments: 8}
+      - xform: {rotate: [90, 0, 0], translate: [-0.34, -0.02, 0.9]}

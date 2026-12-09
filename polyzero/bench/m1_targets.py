@@ -1,4 +1,4 @@
-"""M1.2: pairwise silhouette similarity of the 20 target props, the box baseline, and T.
+"""M1.2/D26: pairwise silhouette similarity of the 45 target props, the box baseline, and T.
 
 python -m polyzero.bench.m1_targets
 IoU of a candidate against a target is the mean over the orbit views at 128 px, in the rig framed
@@ -29,6 +29,16 @@ def box_soup(verts):
             "normal": np.zeros((n, 3))}
 
 
+def normalised(soup, target_soup):
+    """Soup scaled and moved so its bounding sphere equals the target's (size cannot hide a
+    likeness, and the search may rescale freely)."""
+    tv, sv = target_soup["verts"].reshape(-1, 3), soup["verts"].reshape(-1, 3)
+    (tc, tr), (sc, sr) = frame(tv), frame(sv)
+    out = dict(soup)
+    out["verts"] = (soup["verts"] - sc) * (tr / max(sr, 1e-9)) + tc
+    return out
+
+
 def silhouettes(soup, views, res, cfg):
     return (rasterise(soup, views, res, cfg)[1] >= 0).cpu().numpy()
 
@@ -40,7 +50,7 @@ def mean_iou(a, b, count):
 
 def load_targets(cfg):
     out = []
-    for path in sorted((ROOT / "targets" / "m1").glob("*.yaml")):
+    for path in sorted((ROOT / "targets" / "m1v2").glob("[0-9]*.yaml")):
         program = ir.load(path)
         parts = build(program, cfg)
         out.append((path.stem, program, parts, triangle_soup(parts)))
@@ -60,7 +70,7 @@ def main():
         views = camera_rig(cfg, *frame(soup_i["verts"].reshape(-1, 3)))
         own = silhouettes(soup_i, views, res, cfg)
         for j, (_, _, _, soup_j) in enumerate(targets):
-            matrix[i, j] = mean_iou(own, silhouettes(soup_j, views, res, cfg), orbit)
+            matrix[i, j] = mean_iou(own, silhouettes(normalised(soup_j, soup_i), views, res, cfg), orbit)
         baseline.append(mean_iou(own, silhouettes(box_soup(soup_i["verts"].reshape(-1, 3)),
                                                   views, res, cfg), orbit))
     off = matrix - np.eye(len(targets)) * 2
@@ -75,6 +85,20 @@ def main():
     over = [n for n, b in zip(names, baseline) if b >= threshold]
     print("baseline >= T:", over or "none")
     print("self IoU", matrix.diagonal().min())
+    ranked = sorted(((off[a, b], names[a], names[b]) for a in range(len(names))
+                     for b in range(len(names)) if a != b), reverse=True)[:8]
+    print("closest pairs (i seen as j):", *[f"{n1}~{n2} {v:.2f}" for v, n1, n2 in ranked], sep="\n  ")
+    print("worst box baselines:", *[f"{n} {b:.2f}" for b, n in sorted(zip(baseline, names), reverse=True)[:8]], sep="\n  ")
+    ident = [int(np.argmax(matrix[:, j])) == j for j in range(len(names))]
+    import yaml
+    tier = yaml.safe_load((ROOT / "targets" / "m1v2" / "difficulty.yaml").read_text())
+    tris = [int(sum(len(f) - 2 for p in parts for f in p.mesh.faces)) for _, _, parts, _ in targets]
+    for d in (1, 2, 3):
+        pick = [k for k, n in enumerate(names) if tier[n] == d]
+        print(f"tier {d}: {len(pick)} props, tris {min(tris[k] for k in pick)}-{max(tris[k] for k in pick)}, "
+              f"parts {min(len(targets[k][2]) for k in pick)}-{max(len(targets[k][2]) for k in pick)}, "
+              f"mean box baseline {np.mean([baseline[k] for k in pick]):.2f}")
+    print("nearest-target identification (target j scores best against itself):", sum(ident), "/", len(names))
     return threshold, over
 
 

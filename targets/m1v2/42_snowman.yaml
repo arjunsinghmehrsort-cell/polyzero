@@ -1,0 +1,40 @@
+object: snowman
+polyir_version: 1
+palette: ["#F5F5F5", "#E8590C", "#4A3B2A", "#2B2D42"]
+budget: tiny
+parts:
+  - name: bottom
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.7, 0.7, 0.65], segments: 10}
+  - name: middle
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.5, 0.5, 0.48], segments: 10}
+      - xform: {translate: [0, 0, 0.5]}
+  - name: head
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.34, 0.34, 0.34], segments: 8}
+      - xform: {translate: [0, 0, 0.92]}
+  - name: nose
+    color: 1
+    ops:
+      - prim: {type: cone, size: [0.07, 0.07, 0.22], segments: 6}
+      - xform: {rotate: [90, 0, 0], translate: [0, -0.1, 1.08]}
+  - name: arm
+    color: 2
+    mirror: x
+    ops:
+      - prim: {type: cyl, size: [0.03, 0.03, 0.5], segments: 5}
+      - xform: {rotate: [0, 70, 0], translate: [0.2, 0, 0.78]}
+  - name: hat
+    color: 3
+    ops:
+      - prim: {type: cyl, size: [0.26, 0.26, 0.2], segments: 8}
+      - xform: {translate: [0, 0, 1.22]}
+  - name: hat_brim
+    color: 3
+    ops:
+      - prim: {type: cyl, size: [0.4, 0.4, 0.03], segments: 10}
+      - xform: {translate: [0, 0, 1.2]}

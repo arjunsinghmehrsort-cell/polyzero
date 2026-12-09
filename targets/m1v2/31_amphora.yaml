@@ -1,0 +1,25 @@
+object: amphora
+polyir_version: 1
+palette: ["#C9763A", "#8B5E3C"]
+budget: tiny
+parts:
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.5, 0.5, 0.75], segments: 10}
+  - name: neck
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.16, 0.16, 0.3], segments: 8}
+      - xform: {translate: [0, 0, 0.6]}
+  - name: lip
+    color: 0
+    ops:
+      - prim: {type: torus, size: [0.2, 0.2, 0.03], segments: 8}
+      - xform: {translate: [0, 0, 0.9]}
+  - name: handle
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: torus, size: [0.2, 0.2, 0.03], segments: 8}
+      - xform: {rotate: [90, 0, 0], translate: [0.22, 0, 0.75]}

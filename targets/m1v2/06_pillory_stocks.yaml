@@ -1,0 +1,28 @@
+object: pillory_stocks
+polyir_version: 1
+palette: ["#6B4226", "#4A4F5C"]
+budget: tiny
+parts:
+  - name: post
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.12, 0.12, 1.4]}
+      - xform: {translate: [0.5, 0, 0]}
+  - name: plank_low
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.88, 0.1, 0.14]}
+      - xform: {translate: [0, 0, 0.78]}
+  - name: plank_high
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.34, 0.1, 0.14]}
+      - xform: {translate: [0.3, 0, 0.92]}
+  - name: foot
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.2, 0.4, 0.06]}
+      - xform: {translate: [0.5, 0, 0]}

@@ -1,0 +1,36 @@
+object: saguaro
+polyir_version: 1
+palette: ["#3E7D4B", "#E8A0B4"]
+budget: tiny
+parts:
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.4, 0.4, 1.8], segments: 8}
+      - taper: {axis: z, factor: 0.8}
+      - bevel: {edges: top_ring, width: 0.04, segments: 2}
+  - name: arm_low
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.18, 0.18, 0.5], segments: 8}
+      - xform: {rotate: [0, 90, 0], translate: [0.15, 0, 0.7]}
+  - name: arm_up
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.18, 0.18, 0.55], segments: 8}
+      - xform: {translate: [0.6, 0, 0.7]}
+  - name: arm_left
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.16, 0.16, 0.35], segments: 8}
+      - xform: {rotate: [0, -90, 0], translate: [-0.1, 0, 1.0]}
+  - name: arm_left_up
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.16, 0.16, 0.35], segments: 8}
+      - xform: {translate: [-0.42, 0, 1.0]}
+  - name: flower
+    color: 1
+    ops:
+      - prim: {type: uvsphere, size: [0.12, 0.12, 0.1], segments: 6}
+      - xform: {translate: [0.6, 0, 1.25]}

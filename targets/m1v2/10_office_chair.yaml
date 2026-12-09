@@ -1,0 +1,51 @@
+object: office_chair
+polyir_version: 1
+palette: ["#2B2D42", "#8D99AE", "#3A5BA0"]
+budget: tiny
+parts:
+  - name: hub
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.1, 0.1, 0.3], segments: 8}
+      - xform: {translate: [0, 0, 0.12]}
+  - name: hub_disc
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.28, 0.28, 0.04], segments: 10}
+      - xform: {translate: [0, 0, 0.08]}
+  - name: star
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.34, 0.06, 0.04]}
+      - xform: {translate: [0.3, 0, 0.08]}
+      - array: {mode: radial, count: 5, axis: z, angle: 360}
+  - name: caster
+    color: 1
+    ops:
+      - prim: {type: uvsphere, size: [0.1, 0.1, 0.1], segments: 6}
+      - xform: {translate: [0.45, 0, 0.01]}
+      - array: {mode: radial, count: 5, axis: z, angle: 360}
+  - name: seat
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.5, 0.5, 0.1]}
+      - bevel: {edges: top_ring, width: 0.04, segments: 2}
+      - xform: {translate: [0, 0, 0.42]}
+  - name: back
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.46, 0.08, 0.55]}
+      - bevel: {edges: top_ring, width: 0.04, segments: 2}
+      - xform: {translate: [0, 0.24, 0.5]}
+  - name: arm
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.06, 0.36, 0.04]}
+      - xform: {translate: [0.24, 0, 0.62]}
+  - name: arm_post
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.05, 0.05, 0.14]}
+      - xform: {translate: [0.24, 0.05, 0.48]}

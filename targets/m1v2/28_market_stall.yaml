@@ -1,0 +1,33 @@
+object: market_stall
+polyir_version: 1
+palette: ["#6B4226", "#C0392B", "#E8DCC8", "#D9B44A"]
+budget: tiny
+parts:
+  - name: counter
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.6, 0.7, 0.8]}
+      - extrude: {faces: top, distance: -0.05, inset: 0.06}
+  - name: post_front
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.07, 0.07, 1.8]}
+      - xform: {translate: [0.8, -0.3, 0.0]}
+  - name: post_back
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.07, 0.07, 2.0]}
+      - xform: {translate: [0.8, 0.3, 0.0]}
+  - name: canopy
+    color: 1
+    ops:
+      - prim: {type: wedge, size: [1.9, 1.1, 0.25]}
+      - xform: {rotate: [0, 0, 180], translate: [0, 0, 1.8]}
+  - name: fruit
+    color: 3
+    ops:
+      - prim: {type: uvsphere, size: [0.18, 0.18, 0.14], segments: 6}
+      - xform: {translate: [-0.45, 0, 0.74]}
+      - array: {mode: linear, count: 4, offset: [0.3, 0, 0]}

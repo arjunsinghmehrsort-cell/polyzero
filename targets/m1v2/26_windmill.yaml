@@ -1,0 +1,33 @@
+object: windmill
+polyir_version: 1
+palette: ["#E8DCC8", "#7B2D26", "#6B4226", "#F2C14E"]
+budget: tiny
+parts:
+  - name: tower
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [1.2, 1.2, 2.0], segments: 8}
+      - taper: {axis: z, factor: 0.6}
+      - bevel: {edges: bottom_ring, width: 0.03, segments: 1}
+  - name: cap
+    color: 1
+    ops:
+      - prim: {type: cone, size: [0.9, 0.9, 0.6], segments: 8}
+      - xform: {translate: [0, 0, 2.0]}
+  - name: hub
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.3, 0.3, 0.3], segments: 6}
+      - xform: {translate: [0, -0.42, 1.65]}
+  - name: sails
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.9, 0.03, 0.12]}
+      - xform: {translate: [0.55, 0, 0]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+      - xform: {rotate: [90, 0, 0], translate: [0, -0.5, 1.8]}
+  - name: door
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.25, 0.1, 0.5]}
+      - xform: {translate: [0, -0.6, 0.0]}

@@ -1,0 +1,29 @@
+object: rowboat
+polyir_version: 1
+palette: ["#8B5E3C", "#6B4226", "#C9A27A"]
+budget: tiny
+parts:
+  - name: hull
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.9, 2.0, 0.4]}
+      - taper: {axis: y, factor: 0.5}
+      - extrude: {faces: top, distance: -0.2, inset: 0.1}
+  - name: bench
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.8, 0.12, 0.04]}
+      - xform: {translate: [0, -0.4, 0.25]}
+      - array: {mode: linear, count: 2, offset: [0, 0.6, 0]}
+  - name: oar
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cyl, size: [0.04, 0.04, 1.0], segments: 6}
+      - xform: {rotate: [0, 60, 0], translate: [0.3, 0, 0.2]}
+  - name: blade
+    color: 2
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.1, 0.04, 0.22]}
+      - xform: {rotate: [0, 60, 0], translate: [1.0, 0.0, 0.55]}

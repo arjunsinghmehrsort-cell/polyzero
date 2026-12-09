@@ -1,0 +1,21 @@
+object: standing_torch
+polyir_version: 1
+palette: ["#6B4226", "#4A4F5C", "#E8590C"]
+budget: tiny
+parts:
+  - name: pole
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.07, 0.07, 1.1], segments: 6}
+      - taper: {axis: z, factor: 0.8}
+  - name: cup
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.1, 0.1, 0.14], segments: 8}
+      - taper: {axis: z, factor: 2.4}
+      - xform: {translate: [0, 0, 1.02]}
+  - name: flame
+    color: 2
+    ops:
+      - prim: {type: cone, size: [0.22, 0.22, 0.35], segments: 5}
+      - xform: {translate: [0, 0, 1.16]}

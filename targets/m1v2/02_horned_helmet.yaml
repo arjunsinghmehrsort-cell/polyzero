@@ -1,0 +1,20 @@
+object: horned_helmet
+polyir_version: 1
+palette: ["#8D99AE", "#F5E6C8", "#4A4F5C"]
+budget: tiny
+parts:
+  - name: dome
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.5, 0.5, 0.5], segments: 10}
+  - name: brim
+    color: 2
+    ops:
+      - prim: {type: torus, size: [0.56, 0.56, 0.05], segments: 12}
+      - xform: {translate: [0, 0, 0.18]}
+  - name: horn
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cone, size: [0.12, 0.12, 0.4], segments: 6}
+      - xform: {rotate: [0, 50, 0], translate: [0.2, 0, 0.3]}

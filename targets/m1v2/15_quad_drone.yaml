@@ -1,0 +1,53 @@
+object: quad_drone
+polyir_version: 1
+palette: ["#2B2D42", "#8D99AE", "#C0392B"]
+budget: tiny
+parts:
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.34, 0.34, 0.14], segments: 8}
+      - taper: {axis: z, factor: 0.8}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+      - xform: {translate: [0, 0, 0.14]}
+  - name: arms
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.26, 0.05, 0.04]}
+      - xform: {translate: [0.25, 0, 0.19]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+  - name: rotor
+    color: 2
+    ops:
+      - prim: {type: cyl, size: [0.24, 0.24, 0.015], segments: 10}
+      - xform: {translate: [0.35, 0, 0.28]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+  - name: hub
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.05, 0.05, 0.1], segments: 6}
+      - xform: {translate: [0.35, 0, 0.19]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+  - name: skid
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.04, 0.4, 0.03]}
+      - xform: {translate: [0.12, 0, 0.0]}
+  - name: skid_leg
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.03, 0.03, 0.14]}
+      - xform: {translate: [0.12, 0.14, 0.03]}
+  - name: skid_leg_back
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.03, 0.03, 0.14]}
+      - xform: {translate: [0.12, -0.14, 0.03]}
+  - name: camera
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.1, 0.1, 0.1], segments: 6}
+      - xform: {translate: [0, -0.12, 0.09]}

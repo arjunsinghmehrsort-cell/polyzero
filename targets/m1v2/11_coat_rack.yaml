@@ -1,0 +1,31 @@
+object: coat_rack
+polyir_version: 1
+palette: ["#6B4226", "#8D99AE"]
+budget: tiny
+parts:
+  - name: pole
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.12, 0.12, 1.8], segments: 8}
+      - taper: {axis: z, factor: 0.7}
+  - name: foot_disc
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.24, 0.24, 0.06], segments: 8}
+  - name: feet
+    color: 0
+    ops:
+      - prim: {type: wedge, size: [0.1, 0.34, 0.14]}
+      - xform: {translate: [0, 0.25, 0.0]}
+      - array: {mode: radial, count: 3, axis: z, angle: 360}
+  - name: hooks
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.14, 0.03, 0.03]}
+      - xform: {translate: [0.11, 0, 1.55]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+  - name: knob
+    color: 1
+    ops:
+      - prim: {type: uvsphere, size: [0.1, 0.1, 0.1], segments: 6}
+      - xform: {translate: [0, 0, 1.78]}

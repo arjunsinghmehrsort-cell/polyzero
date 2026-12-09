@@ -1,0 +1,43 @@
+object: armour_stand
+polyir_version: 1
+palette: ["#8D99AE", "#6B4226", "#C0392B"]
+budget: tiny
+parts:
+  - name: base
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.6, 0.6, 0.05], segments: 12}
+  - name: pole
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.06, 0.06, 0.5], segments: 6}
+      - xform: {translate: [0, 0, 0.05]}
+  - name: torso
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.36, 0.24, 0.5], segments: 10}
+      - loopcut: {axis: z, position: 0.5}
+      - taper: {axis: z, factor: 1.25}
+      - xform: {translate: [0, 0, 0.55]}
+  - name: pauldron
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: uvsphere, size: [0.2, 0.22, 0.14], segments: 8}
+      - xform: {translate: [0.24, 0, 0.98]}
+  - name: arm
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: cyl, size: [0.1, 0.1, 0.36], segments: 8}
+      - xform: {translate: [0.3, 0, 0.7]}
+  - name: helm
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.22, 0.24, 0.26], segments: 8}
+      - xform: {translate: [0, 0, 1.02]}
+  - name: plume
+    color: 2
+    ops:
+      - prim: {type: cone, size: [0.06, 0.06, 0.2], segments: 6}
+      - xform: {translate: [0, 0.02, 1.26]}

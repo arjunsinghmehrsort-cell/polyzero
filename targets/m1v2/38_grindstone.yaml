@@ -1,0 +1,37 @@
+object: grindstone
+polyir_version: 1
+palette: ["#8D99AE", "#6B4226", "#4A4F5C"]
+budget: tiny
+parts:
+  - name: wheel
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.6, 0.6, 0.15], segments: 14}
+      - xform: {rotate: [0, 90, 0], translate: [-0.075, 0, 0.5]}
+  - name: frame
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.06, 0.5, 0.1]}
+      - xform: {translate: [0.12, 0, 0.0]}
+  - name: upright
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.06, 0.08, 0.55]}
+      - xform: {translate: [0.12, 0, 0.05]}
+  - name: axle
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.04, 0.04, 0.48], segments: 6}
+      - xform: {rotate: [0, 90, 0], translate: [-0.24, 0, 0.5]}
+  - name: crank
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.04, 0.04, 0.3]}
+      - xform: {translate: [0.24, 0.0, 0.5]}
+  - name: handle_knob
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.07, 0.07, 0.07], segments: 6}
+      - xform: {translate: [0.24, 0.0, 0.8]}

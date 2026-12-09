@@ -1,0 +1,24 @@
+object: drumstick
+polyir_version: 1
+palette: ["#B5651D", "#F5E6C8"]
+budget: tiny
+parts:
+  - name: meat
+    color: 0
+    ops:
+      - prim: {type: icosphere, size: [0.5, 0.34, 0.34], subdiv: 1}
+      - xform: {rotate: [0, 0, -15], translate: [0, 0, 0.02]}
+  - name: bone
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.06, 0.06, 0.4], segments: 6}
+      - xform: {rotate: [0, 80, 0], translate: [0.2, 0, 0.1]}
+  - name: knob
+    color: 1
+    ops:
+      - prim: {type: uvsphere, size: [0.12, 0.12, 0.1], segments: 6}
+      - xform: {translate: [0.58, 0, 0.18]}
+  - name: plate
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.9, 0.9, 0.03], segments: 12}

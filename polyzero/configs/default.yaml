@@ -80,5 +80,8 @@ render:
 m1:
   threshold_floor: 0.85          # T = max(floor, highest cross-prop IoU + margin)
   threshold_margin: 0.05
+  # D11 kill gate (M1.7): tiers 1+2 only; tier 3 is reported as the M2 baseline
+  reach_fraction: 0.80           # share of tier 1+2 targets whose best program reaches T
+  identify_fraction: 0.90        # share identified as the right target
   threshold: 0.85                # RECORDED T (M1.2, 9 Dec): the value the D11 gate uses; bench.m1_targets re-derives it
 

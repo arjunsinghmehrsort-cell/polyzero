@@ -1,0 +1,31 @@
+object: treasure_chest
+polyir_version: 1
+palette: ["#6B4226", "#F2C14E", "#4A4F5C"]
+budget: tiny
+parts:
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.9, 0.55, 0.4]}
+      - extrude: {faces: top, distance: -0.15, inset: 0.05}
+  - name: lid
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.9, 0.55, 0.1]}
+      - xform: {rotate: [80, 0, 0], translate: [0, 0.323, 0.671]}
+  - name: bands
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.08, 0.6, 0.42]}
+      - xform: {translate: [-0.3, 0, 0.0]}
+      - array: {mode: linear, count: 2, offset: [0.6, 0, 0]}
+  - name: coins
+    color: 1
+    ops:
+      - prim: {type: icosphere, size: [0.6, 0.34, 0.3], subdiv: 1}
+      - xform: {translate: [0, 0, 0.25]}
+  - name: lock
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.1, 0.08, 0.12]}
+      - xform: {translate: [0, -0.31, 0.25]}

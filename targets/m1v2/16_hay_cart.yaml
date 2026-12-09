@@ -1,0 +1,34 @@
+object: hay_cart
+polyir_version: 1
+palette: ["#8B5E3C", "#6B4226", "#D9B44A"]
+budget: tiny
+parts:
+  - name: bed
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.9, 1.3, 0.1]}
+      - extrude: {faces: top, distance: -0.05, inset: 0.06}
+      - xform: {translate: [0, 0, 0.45]}
+  - name: board
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.05, 1.3, 0.25]}
+      - xform: {translate: [0.42, 0, 0.55]}
+  - name: wheel
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cyl, size: [0.8, 0.8, 0.08], segments: 10}
+      - xform: {rotate: [0, 90, 0], translate: [0.45, 0, 0.4]}
+  - name: shaft
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.06, 1.0, 0.05]}
+      - xform: {translate: [0.3, -0.9, 0.46]}
+  - name: hay
+    color: 2
+    ops:
+      - prim: {type: icosphere, size: [0.8, 1.0, 0.6], subdiv: 1}
+      - xform: {translate: [0, 0, 0.48]}

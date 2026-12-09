@@ -1,0 +1,25 @@
+object: oak_tree
+polyir_version: 1
+palette: ["#6B4226", "#3E8E41", "#2F7D32"]
+budget: tiny
+parts:
+  - name: trunk
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.3, 0.3, 1.0], segments: 8}
+      - taper: {axis: z, factor: 0.7}
+  - name: canopy_low
+    color: 1
+    ops:
+      - prim: {type: icosphere, size: [1.5, 1.5, 0.9], subdiv: 1}
+      - xform: {translate: [0, 0, 0.7]}
+  - name: canopy_side
+    color: 2
+    ops:
+      - prim: {type: icosphere, size: [0.9, 0.9, 0.7], subdiv: 1}
+      - xform: {translate: [0.75, 0.1, 1.0]}
+  - name: canopy_top
+    color: 1
+    ops:
+      - prim: {type: icosphere, size: [1.0, 1.0, 0.8], subdiv: 1}
+      - xform: {translate: [-0.15, 0, 1.35]}

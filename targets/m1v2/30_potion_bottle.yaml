@@ -1,0 +1,20 @@
+object: potion_bottle
+polyir_version: 1
+palette: ["#7A5CFA", "#B9A8FF", "#6B4226"]
+budget: tiny
+parts:
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.5, 0.5, 0.5], segments: 10}
+  - name: neck
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.14, 0.14, 0.25], segments: 8}
+      - xform: {translate: [0, 0, 0.42]}
+  - name: cork
+    color: 2
+    ops:
+      - prim: {type: cyl, size: [0.12, 0.12, 0.1], segments: 8}
+      - taper: {axis: z, factor: 1.3}
+      - xform: {translate: [0, 0, 0.66]}

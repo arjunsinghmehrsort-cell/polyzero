@@ -1,0 +1,31 @@
+object: satellite_dish
+polyir_version: 1
+palette: ["#E8E8EC", "#4A4F5C", "#C0392B"]
+budget: tiny
+parts:
+  - name: base
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.5, 0.5, 0.1], segments: 12}
+  - name: mast
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.1, 0.1, 0.5], segments: 8}
+      - xform: {translate: [0, 0, 0.1]}
+  - name: dish
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.3, 0.3, 0.2], segments: 16}
+      - taper: {axis: z, factor: 3.6}
+      - extrude: {faces: top, distance: -0.1, inset: 0.25}
+      - xform: {rotate: [-60, 0, 0], translate: [0, 0.0, 0.62]}
+  - name: arm
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.03, 0.03, 0.5], segments: 6}
+      - xform: {rotate: [-60, 0, 0], translate: [0, 0, 0.62]}
+  - name: lnb
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.1, 0.1, 0.1], segments: 6}
+      - xform: {translate: [0, 0.43, 0.82]}

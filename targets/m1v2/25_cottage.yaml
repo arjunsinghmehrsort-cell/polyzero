@@ -1,0 +1,37 @@
+object: cottage
+polyir_version: 1
+palette: ["#D9C7A3", "#7B2D26", "#6B4226", "#8D99AE"]
+budget: tiny
+parts:
+  - name: walls
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.6, 1.2, 1.0]}
+      - extrude: {faces: side_+x, distance: -0.03, inset: 0.25}
+      - extrude: {faces: side_-y, distance: -0.03, inset: 0.2}
+  - name: roof
+    color: 1
+    mirror: y
+    ops:
+      - prim: {type: wedge, size: [1.9, 0.8, 0.65]}
+      - xform: {rotate: [0, 0, 180], translate: [0, 0.4, 1.0]}
+  - name: chimney
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.22, 0.22, 0.7]}
+      - xform: {translate: [0.5, 0.3, 0.9]}
+  - name: door
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.28, 0.06, 0.58]}
+      - xform: {translate: [0.0, -0.62, 0.0]}
+  - name: porch
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.7, 0.4, 0.08]}
+      - xform: {translate: [0, -0.8, 0.0]}
+  - name: step
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.5, 0.2, 0.04]}
+      - xform: {translate: [0, -1.1, 0.0]}

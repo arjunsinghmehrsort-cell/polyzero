@@ -1,0 +1,38 @@
+object: tiered_cake
+polyir_version: 1
+palette: ["#F5E6C8", "#E88CA6", "#C0392B", "#F2C14E"]
+budget: tiny
+parts:
+  - name: plate
+    color: 3
+    ops:
+      - prim: {type: cyl, size: [1.1, 1.1, 0.04], segments: 12}
+  - name: tier_low
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.9, 0.9, 0.3], segments: 12}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - xform: {translate: [0, 0, 0.04]}
+  - name: tier_mid
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.65, 0.65, 0.26], segments: 12}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - xform: {translate: [0, 0, 0.34]}
+  - name: tier_top
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.4, 0.4, 0.22], segments: 12}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - xform: {translate: [0, 0, 0.6]}
+  - name: candle
+    color: 3
+    ops:
+      - prim: {type: cyl, size: [0.03, 0.03, 0.12], segments: 5}
+      - xform: {translate: [0.12, 0, 0.82]}
+      - array: {mode: radial, count: 6, axis: z, angle: 360}
+  - name: cherry
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.1, 0.1, 0.1], segments: 6}
+      - xform: {translate: [0, 0, 0.82]}

@@ -1,0 +1,39 @@
+object: palm_tree
+polyir_version: 1
+palette: ["#8B6B43", "#2E8B3E", "#6B4226"]
+budget: tiny
+parts:
+  - name: trunk_low
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.28, 0.28, 1.0], segments: 8}
+      - taper: {axis: z, factor: 0.8}
+  - name: trunk_mid
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.22, 0.22, 1.0], segments: 8}
+      - xform: {rotate: [0, 8, 0], translate: [0, 0, 0.98]}
+  - name: trunk_top
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.18, 0.18, 1.0], segments: 8}
+      - xform: {rotate: [0, 16, 0], translate: [0.139, 0, 1.958]}
+  - name: crown
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.6, 0.6, 0.3], segments: 8}
+      - xform: {translate: [0.4, 0, 2.8]}
+  - name: fronds
+    color: 1
+    ops:
+      - prim: {type: wedge, size: [0.24, 1.1, 0.05]}
+      - xform: {rotate: [-25, 0, 0], translate: [0, 0.7, 0]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+      - xform: {translate: [0.4, 0, 2.75]}
+  - name: coconuts
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.14, 0.14, 0.14], segments: 6}
+      - xform: {translate: [0.1, 0, 0.0]}
+      - array: {mode: radial, count: 3, axis: z, angle: 360}
+      - xform: {translate: [0.4, 0, 2.66]}

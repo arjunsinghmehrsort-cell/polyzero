@@ -1,0 +1,21 @@
+object: cauldron_tripod
+polyir_version: 1
+palette: ["#2B2D42", "#8D99AE", "#6B4226"]
+budget: tiny
+parts:
+  - name: pot
+    color: 0
+    ops:
+      - prim: {type: uvsphere, size: [0.6, 0.6, 0.5], segments: 12}
+      - xform: {translate: [0, 0, 0.45]}
+  - name: legs
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.05, 0.05, 0.62]}
+      - xform: {translate: [0.2, 0, 0.0]}
+      - array: {mode: radial, count: 3, axis: z, angle: 360}
+  - name: handle
+    color: 1
+    ops:
+      - prim: {type: torus, size: [0.34, 0.34, 0.02], segments: 8}
+      - xform: {rotate: [90, 0, 0], translate: [0, 0, 0.92]}

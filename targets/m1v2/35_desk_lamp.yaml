@@ -1,0 +1,30 @@
+object: desk_lamp
+polyir_version: 1
+palette: ["#2B2D42", "#8D99AE", "#F2C14E"]
+budget: tiny
+parts:
+  - name: base
+    color: 0
+    ops:
+      - prim: {type: cyl, size: [0.3, 0.3, 0.05], segments: 10}
+  - name: arm_low
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.04, 0.04, 0.45]}
+      - xform: {rotate: [-20, 0, 0], translate: [0, 0, 0.04]}
+  - name: arm_up
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.04, 0.04, 0.45]}
+      - xform: {rotate: [-35, 0, 0], translate: [0, 0.154, 0.463]}
+  - name: shade
+    color: 0
+    ops:
+      - prim: {type: cone, size: [0.3, 0.3, 0.22], segments: 10}
+      - extrude: {faces: bottom, distance: -0.04, inset: 0.03}
+      - xform: {rotate: [160, 0, 0], translate: [0, 0.37, 0.75]}
+  - name: bulb
+    color: 2
+    ops:
+      - prim: {type: uvsphere, size: [0.07, 0.07, 0.07], segments: 6}
+      - xform: {translate: [0, 0.34, 0.7]}

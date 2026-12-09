@@ -1,25 +1,37 @@
-"""The M1 target props are frozen (D24) and must stay valid, distinct and not box-like."""
+"""The M1 target props (v2, D26) are frozen and must stay valid, distinct and not box-like."""
 import hashlib
 from pathlib import Path
 
 import pytest
+import yaml
 
 from helpers import CFG
 from polyzero.bench import m1_targets
 
-DIR = Path(__file__).resolve().parents[1] / "targets" / "m1"
+DIR = Path(__file__).resolve().parents[1] / "targets" / "m1v2"
 
 
 def test_manifest_matches_files():
     listed = dict(line.split()[::-1] for line in (DIR / "MANIFEST.sha256").read_text().splitlines())
     files = sorted(p.name for p in DIR.glob("*.yaml"))
-    assert len(files) == 20 and sorted(listed) == files
+    assert len(files) == 46 and sorted(listed) == files  # 45 props + difficulty.yaml
     for name in files:
         assert hashlib.sha256((DIR / name).read_bytes()).hexdigest() == listed[name], \
             f"{name} changed after the manifest was frozen"
 
 
-def test_threshold_is_derived_from_the_set(capsys):
-    threshold, over = m1_targets.main()  # also asserts every target passes the hard gates
+def test_difficulty_mix():
+    tier = yaml.safe_load((DIR / "difficulty.yaml").read_text())
+    assert len(tier) == 45
+    assert [list(tier.values()).count(d) for d in (1, 2, 3)] == [12, 20, 13]
+    assert set(tier) == {p.stem for p in DIR.glob("[0-9]*.yaml")}
+
+
+def test_set_is_distinct_and_not_box_like(capsys):
+    threshold, over = m1_targets.main()  # also asserts every prop passes the hard gates
     assert threshold == pytest.approx(CFG["m1"]["threshold"])
-    assert over == []  # a box of the target's own bounding box never reaches T
+    assert over == []  # a box around a prop's own bounding box never reaches T
+    out = capsys.readouterr().out
+    assert "identification (target j scores best against itself): 45 / 45" in out
+    cross = float(out.split("highest cross-prop IoU ")[1].split()[0])
+    assert cross <= 0.80  # size-normalised; keeps T at the 0.85 floor

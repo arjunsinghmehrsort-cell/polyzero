@@ -1,0 +1,23 @@
+object: arch_gate
+polyir_version: 1
+palette: ["#8D99AE", "#5C6378"]
+budget: tiny
+parts:
+  - name: pillar
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.5, 0.5, 1.8]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - xform: {translate: [0.9, 0, 0]}
+  - name: lintel
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.9, 0.5, 0.35]}
+      - xform: {translate: [0, 0, 1.8]}
+  - name: cap
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.62, 0.62, 0.12]}
+      - xform: {translate: [0.9, 0, 1.8]}

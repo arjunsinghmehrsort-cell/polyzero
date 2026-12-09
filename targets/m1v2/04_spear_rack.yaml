@@ -1,0 +1,33 @@
+object: spear_rack
+polyir_version: 1
+palette: ["#6B4226", "#8D99AE", "#4A4F5C"]
+budget: tiny
+parts:
+  - name: upright
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.08, 0.08, 1.0]}
+      - xform: {translate: [0.5, 0, 0]}
+  - name: rail_low
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.0, 0.06, 0.06]}
+      - xform: {translate: [0, 0, 0.3]}
+  - name: rail_high
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.0, 0.06, 0.06]}
+      - xform: {translate: [0, 0, 0.8]}
+  - name: shafts
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.03, 0.03, 1.7], segments: 6}
+      - xform: {translate: [-0.34, 0.0, 0.0]}
+      - array: {mode: linear, count: 3, offset: [0.34, 0, 0]}
+  - name: tips
+    color: 2
+    ops:
+      - prim: {type: cone, size: [0.06, 0.06, 0.18], segments: 6}
+      - xform: {translate: [-0.34, 0.0, 1.7]}
+      - array: {mode: linear, count: 3, offset: [0.34, 0, 0]}

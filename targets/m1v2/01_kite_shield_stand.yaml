@@ -1,0 +1,26 @@
+object: kite_shield_stand
+polyir_version: 1
+palette: ["#3A5BA0", "#F2C14E", "#6B4226"]
+budget: tiny
+parts:
+  - name: base
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.6, 0.3, 0.05]}
+  - name: post
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.06, 0.06, 0.3]}
+      - xform: {translate: [0, 0, 0.05]}
+  - name: shield
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.2, 0.05, 0.8]}
+      - taper: {axis: z, factor: 3.0}
+      - bevel: {edges: all, width: 0.01, segments: 1}
+      - xform: {translate: [0, 0, 0.3]}
+  - name: boss
+    color: 1
+    ops:
+      - prim: {type: cyl, size: [0.14, 0.14, 0.03], segments: 6}
+      - xform: {rotate: [90, 0, 0], translate: [0, -0.02, 0.6]}
