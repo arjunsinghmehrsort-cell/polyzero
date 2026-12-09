@@ -29,7 +29,7 @@ def pairs(face):
 
 def newell(points):
     """Normal whose length is twice the polygon's area."""
-    return np.cross(points, np.roll(points, -1, axis=0)).sum(axis=0)
+    return _cross(points, np.roll(points, -1, axis=0)).sum(axis=0)
 
 
 def unit(v):
@@ -39,17 +39,21 @@ def unit(v):
     return v / length
 
 
+def _cross(a, b):
+    """Row-wise cross product of (n, 3) arrays; np.cross is slow for tiny inputs."""
+    return np.stack([a[..., 1] * b[..., 2] - a[..., 2] * b[..., 1],
+                     a[..., 2] * b[..., 0] - a[..., 0] * b[..., 2],
+                     a[..., 0] * b[..., 1] - a[..., 1] * b[..., 0]], axis=-1)
+
+
 def corner_angles(points, normal):
     """Interior angle in degrees at each corner; above 180 means reflex."""
-    out = []
-    for i, p in enumerate(points):
-        a = points[(i + 1) % len(points)] - p
-        b = points[i - 1] - p
-        angle = np.degrees(np.arctan2(np.linalg.norm(np.cross(a, b)), np.dot(a, b)))
-        if np.dot(np.cross(a, b), normal) < -EPS:
-            angle = 360 - angle
-        out.append(float(angle))
-    return out
+    a = np.roll(points, -1, axis=0) - points
+    b = np.roll(points, 1, axis=0) - points
+    c = _cross(a, b)
+    angle = np.degrees(np.arctan2(np.linalg.norm(c, axis=1), (a * b).sum(axis=1)))
+    angle = np.where(c @ normal < -EPS, 360 - angle, angle)
+    return [float(x) for x in angle]
 
 
 def fan(points):

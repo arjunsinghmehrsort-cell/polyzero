@@ -19,7 +19,8 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 3. **M1** (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 20 simple props). Advisor plans it first. Do first the advisor's pre-M1 list (below).
 
 ## Advisor's list before M1
-1. Measure kernel build time per program (CMA-ES needs thousands of builds); target ~5 ms for a tiny program.
+**Order (advisor, 9 Dec): 6, 2, 3, 4, 5.** Item 1 is DONE: build 16→8 ms (crate), `python -m polyzero.bench.build_time`; don't defer `finalize` (changes output). Traps — #6: shells = connected components after weld, match by sorted (volume, centroid). #2: clamp to ~0.45 of the face limit, log a new D-number, empty selection → decide error vs dropped no-op, re-measure failures (<10%). #3: test icosphere + cylinder caps. #4: in judge checks with a broadphase, skip triangle pairs sharing a vertex/edge. #5: new examples must pass #4.
+1. ~~Measure kernel build time~~ (done)
 2. 40.6% of random programs fail to build (inset_too_wide, empty_selection): cheap selection check, clamp inset/bevel width.
 3. Bevel corners with 2+ unselected edges (`bevel_complex_corner`).
 4. Self-intersection check inside a part (needed by the M1 hidden-triangle gate).
