@@ -263,7 +263,7 @@ def _touch(a, b, tol):
     return any(_triangles_touch(a[i], b[j], tol) for i, j in zip(*np.nonzero(near.all(axis=2))))
 
 
-def check(parts, program, cfg) -> list:
+def check(parts, program, cfg, hidden=True) -> list:
     """Return [Failure]; empty means every gate passes."""
     failures = []
 
@@ -315,4 +315,8 @@ def check(parts, program, cfg) -> list:
     for i, part in enumerate(parts):
         if _find(group, i) != _find(group, main):
             fail("floating_part", part.name)
+
+    if hidden and parts:  # D27; the search's inner loop passes hidden=False and runs this on elites
+        from .hidden import hidden_failures
+        failures.extend(hidden_failures(parts, cfg))
     return failures

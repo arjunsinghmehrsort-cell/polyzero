@@ -85,3 +85,11 @@ m1:
   identify_fraction: 0.90        # share identified as the right target
   threshold: 0.85                # RECORDED T (M1.2, 9 Dec): the value the D11 gate uses; bench.m1_targets re-derives it
 
+# M1.3 hidden-geometry gate (D27)
+hidden:
+  res: 512
+  low_orbit_elevation_deg: -20.0   # extra low orbit views (same count as render.orbit_views) so undersides count as seen
+  max_area_fraction: 0.10          # whole model: area hidden and not an honest contact face
+  max_shell_fraction: 0.60         # one connected piece of a part: same measure
+  max_same_part_overlap: 0.01      # shells of one part inside each other (the D23 coplanar gap)
+
