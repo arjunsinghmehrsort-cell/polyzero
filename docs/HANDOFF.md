@@ -19,16 +19,16 @@ open source, trainable on his own PC. Design went through 4 critique rounds (art
 **M0 gate, then M1 (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 20 simple props).** Advisor plans M1 first. Arjun does D12 (10 prompts on Meshy/Tripo) around M1. Log out/in once so the `render`/`video` groups apply (GPU already works).
 
 ## Last 10 decisions (full list in DECISIONS.md)
-- D06 Triangle budget tiers 100–20,000 (Tiny/Small/Medium/Large/Huge), budget is an input.
-- D07 Review fixes adopted: camera rig, cleanup + organic ops, Imagine step, style/palette lock, pivots/colliders, Gumbel search, keep-rate metric.
-- D08 Build on Ubuntu (his desktop). Windows is a fallback only.
-- D09 M0–M2 on home PC; AMD Developer Cloud credits only from M3. Do not activate credits earlier (30-day expiry).
-- D10 No multi-account credit farming. Friends join as real contributors with their own accounts.
-- D11 Kill checkpoints: M1 must rebuild 20 simple props; M3 must beat M2 by +100 Elo.
 - D12 Baseline: Arjun tests 10 prompts on Meshy/Tripo free tiers → PolyBench baseline.
 - D13 All building happens in Claude Code inside the project folder.
 - D14 Data: procedural generators first; CC0/CC-BY assets only, licence recorded per item.
 - D15 Python first (PyTorch on ROCm); Rust later only for proven hot paths (PyO3).
+- D16 Timeline: wk1 M0–M1, wk2–3 M2, wk4–6 M3, wk7–10 M4–M5 (v0.1).
+- D17 Opus advisor designs and reviews; Sonnet builds.
+- D18 Geometry conventions: prim origin bottom-centre; xform scale→rotate→translate; children inherit translate+rotate; part mirror copies subtree; Blender gets JSON. **Arjun to review.**
+- D19 While Arjun is away: work without waiting; queue what needs permission.
+- D20 Parity: Blender runs the same numpy kernel; bmesh is the independent oracle. **Arjun to review.**
+- D21 Sliver gate judges authored faces, not triangles. **Arjun to review.**
 
 ## Known issues / risks
 - ROCm on RDNA4 (gfx1200) may need a recent ROCm; verify before writing GPU code. CPU fallback must work.
@@ -53,3 +53,22 @@ open source, trainable on his own PC. Design went through 4 critique rounds (art
 
 ## Read order
 `HANDOFF.md → DECISIONS.md → IMPLEMENTATION.md → only the code files for the next step`
+
+## M0 gate (2026-12-09)
+Advisor ran it on commit f05137d: **PASS** (289 tests; parity 1,000 built / 0 mismatches / 0 topology rejects). **M0 is not closed until Arjun** has done the visual check and reviewed D18/D20/D21.
+
+Advisor's list before M1 (one line each):
+1. Measure kernel build time per program (CMA-ES needs thousands of builds); target ~5 ms for a tiny program.
+2. 40.6% of random programs fail to build (inset_too_wide 224, empty_selection 153): cheap selection check, clamp inset/bevel width.
+3. Bevel corners with 2+ unselected edges (`bevel_complex_corner`, 86/1684).
+4. Self-intersection check inside a part (the M1 hidden-triangle gate needs it).
+5. Add one Small and one Medium example (all five are Tiny).
+6. Parity oracle: compare volume per shell, not per mesh.
+
+## Queue for Arjun (needs them, not Claude)
+1. Look at `docs/previews/*.png` and open `out/examples/*.blend` in Blender (crate, barrel, street_lamp, table, sword).
+2. Review D18, D20, D21 (advisor decided while away).
+3. Pick the git author name/email (repo-local placeholder now: `Arjun <arjun@users.noreply.invalid>`).
+4. Log out and in once (render/video groups). GPU already works.
+5. D12: run 10 of your prompts on Meshy and Tripo free tiers and save the results (needed for the M1 baseline).
+6. Start a new Claude Code session for M1 (this one is near its context limit); `advisor` is then available by name.
