@@ -1,0 +1,21 @@
+object: hydrant
+polyir_version: 1
+palette: ["#C0392B", "#8D99AE"]
+budget: small
+parts:
+- name: body
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 10, size: [0.22, 0.22, 0.5]}
+    - bevel: {edges: bottom_ring, width: 0.01, segments: 1}
+- name: dome
+  color: 0
+  ops:
+    - prim: {type: uvsphere, segments: 10, size: [0.22, 0.22, 0.12]}
+    - xform: {translate: [0, 0, 0.47]}
+- name: nozzle
+  color: 1
+  mirror: x
+  ops:
+    - prim: {type: cyl, segments: 8, size: [0.1, 0.1, 0.22]}
+    - xform: {rotate: [0, 90, 0], translate: [0, 0, 0.3]}

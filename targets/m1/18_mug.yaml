@@ -1,0 +1,15 @@
+object: mug
+polyir_version: 1
+palette: ["#3A5BA0"]
+budget: small
+parts:
+- name: cup
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 12, size: [0.2, 0.2, 0.22]}
+    - extrude: {faces: top, distance: -0.18, inset: 0.02}
+- name: handle
+  color: 0
+  ops:
+    - prim: {type: torus, segments: 10, size: [0.16, 0.16, 0.03]}
+    - xform: {rotate: [90, 0, 0], translate: [0.18, 0, 0.11]}

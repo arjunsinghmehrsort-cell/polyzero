@@ -1,0 +1,24 @@
+object: anvil
+polyir_version: 1
+palette: ["#4A4F5C"]
+budget: small
+parts:
+- name: foot
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.4, 0.2, 0.1]}
+- name: waist
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.2, 0.15, 0.2]}
+    - xform: {translate: [0, 0, 0.1]}
+- name: top
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.6, 0.2, 0.12]}
+    - xform: {translate: [0, 0, 0.3]}
+- name: horn
+  color: 0
+  ops:
+    - prim: {type: cone, segments: 8, size: [0.12, 0.12, 0.25]}
+    - xform: {rotate: [0, 90, 0], translate: [0.3, 0, 0.36]}

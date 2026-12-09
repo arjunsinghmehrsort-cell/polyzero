@@ -1,0 +1,16 @@
+object: bucket
+polyir_version: 1
+palette: ["#8D99AE", "#2B2D42"]
+budget: small
+parts:
+- name: pail
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 12, size: [0.3, 0.3, 0.3]}
+    - taper: {axis: z, factor: 1.25}
+    - extrude: {faces: top, distance: -0.24, inset: 0.05}
+- name: handle
+  color: 1
+  ops:
+    - prim: {type: torus, segments: 12, size: [0.34, 0.34, 0.03]}
+    - xform: {rotate: [90, 0, 0], translate: [0, 0, 0.3]}

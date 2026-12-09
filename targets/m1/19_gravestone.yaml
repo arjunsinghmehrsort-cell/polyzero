@@ -1,0 +1,19 @@
+object: gravestone
+polyir_version: 1
+palette: ["#8D99AE", "#5C6378"]
+budget: small
+parts:
+- name: base
+  color: 1
+  ops:
+    - prim: {type: box, size: [0.7, 0.3, 0.1]}
+- name: slab
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.5, 0.12, 0.7]}
+    - xform: {translate: [0, 0, 0.1]}
+- name: arch
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 10, size: [0.5, 0.5, 0.12]}
+    - xform: {rotate: [90, 0, 0], translate: [0, 0.06, 0.8]}

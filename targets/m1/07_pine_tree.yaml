@@ -1,0 +1,24 @@
+object: pine_tree
+polyir_version: 1
+palette: ["#6B4226", "#2E7D32"]
+budget: small
+parts:
+- name: trunk
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 6, size: [0.12, 0.12, 0.3]}
+- name: tier_low
+  color: 1
+  ops:
+    - prim: {type: cone, segments: 8, size: [0.9, 0.9, 0.5]}
+    - xform: {translate: [0, 0, 0.28]}
+- name: tier_mid
+  color: 1
+  ops:
+    - prim: {type: cone, segments: 8, size: [0.7, 0.7, 0.45]}
+    - xform: {translate: [0, 0, 0.55]}
+- name: tier_top
+  color: 1
+  ops:
+    - prim: {type: cone, segments: 8, size: [0.45, 0.45, 0.4]}
+    - xform: {translate: [0, 0, 0.8]}

@@ -1,0 +1,30 @@
+object: lantern
+polyir_version: 1
+palette: ["#2B2D42", "#F2C14E"]
+budget: small
+parts:
+- name: base
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 8, size: [0.2, 0.2, 0.04]}
+- name: posts
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.02, 0.02, 0.22]}
+    - xform: {translate: [0.08, 0, 0.04]}
+    - array: {mode: radial, count: 4, axis: z, angle: 360}
+- name: glass
+  color: 1
+  ops:
+    - prim: {type: cyl, segments: 8, size: [0.12, 0.12, 0.2]}
+    - xform: {translate: [0, 0, 0.04]}
+- name: roof
+  color: 0
+  ops:
+    - prim: {type: cone, segments: 8, size: [0.26, 0.26, 0.1]}
+    - xform: {translate: [0, 0, 0.26]}
+- name: ring
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 6, size: [0.04, 0.04, 0.05]}
+    - xform: {translate: [0, 0, 0.36]}

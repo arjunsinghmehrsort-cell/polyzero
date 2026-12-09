@@ -1,0 +1,20 @@
+object: campfire
+polyir_version: 1
+palette: ["#8D99AE", "#E8590C", "#4A3B2A"]
+budget: small
+parts:
+- name: ground
+  color: 2
+  ops:
+    - prim: {type: cyl, segments: 12, size: [0.9, 0.9, 0.03]}
+- name: stones
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.14, 0.12, 0.1]}
+    - xform: {translate: [0.36, 0, 0.0]}
+    - array: {mode: radial, count: 8, axis: z, angle: 360}
+- name: flame
+  color: 1
+  ops:
+    - prim: {type: cone, segments: 8, size: [0.28, 0.28, 0.5]}
+    - xform: {translate: [0, 0, 0.03]}

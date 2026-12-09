@@ -1,0 +1,21 @@
+object: goblet
+polyir_version: 1
+palette: ["#F2C14E"]
+budget: small
+parts:
+- name: foot
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 12, size: [0.2, 0.2, 0.02]}
+- name: stem
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 8, size: [0.04, 0.04, 0.2]}
+    - xform: {translate: [0, 0, 0.02]}
+- name: bowl
+  color: 0
+  ops:
+    - prim: {type: cyl, segments: 12, size: [0.16, 0.16, 0.2]}
+    - taper: {axis: z, factor: 1.6}
+    - extrude: {faces: top, distance: -0.15, inset: 0.06}
+    - xform: {translate: [0, 0, 0.21]}

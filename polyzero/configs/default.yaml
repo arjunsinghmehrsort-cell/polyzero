@@ -76,3 +76,9 @@ render:
   id_bits: 24                   # triangle id bits in the packed depth key (max 16.7M triangles)
   edge_eps: 1.0e-12             # smallest |area| of a screen triangle that is drawn
 
+# M1 gate (D24)
+m1:
+  threshold_floor: 0.85          # T = max(floor, highest cross-prop IoU + margin)
+  threshold_margin: 0.05
+  threshold: 0.85                # RECORDED T (M1.2, 9 Dec): the value the D11 gate uses; bench.m1_targets re-derives it
+

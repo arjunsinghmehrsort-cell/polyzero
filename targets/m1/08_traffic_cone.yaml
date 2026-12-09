@@ -1,0 +1,19 @@
+object: traffic_cone
+polyir_version: 1
+palette: ["#E8590C", "#FFFFFF"]
+budget: small
+parts:
+- name: base
+  color: 0
+  ops:
+    - prim: {type: box, size: [0.36, 0.36, 0.04]}
+- name: cone
+  color: 0
+  ops:
+    - prim: {type: cone, segments: 12, size: [0.3, 0.3, 0.66]}
+    - xform: {translate: [0, 0, 0.04]}
+- name: stripe
+  color: 1
+  ops:
+    - prim: {type: cyl, segments: 12, size: [0.2, 0.2, 0.08]}
+    - xform: {translate: [0, 0, 0.3]}

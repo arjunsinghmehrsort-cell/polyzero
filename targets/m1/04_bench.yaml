@@ -1,0 +1,21 @@
+object: bench
+polyir_version: 1
+palette: ["#A9714B", "#2B2D42"]
+budget: small
+parts:
+- name: seat
+  color: 0
+  ops:
+    - prim: {type: box, size: [1.2, 0.4, 0.05]}
+    - xform: {translate: [0, 0, 0.42]}
+- name: leg
+  color: 1
+  mirror: x
+  ops:
+    - prim: {type: box, size: [0.06, 0.4, 0.43]}
+    - xform: {translate: [0.5, 0, 0]}
+- name: back
+  color: 0
+  ops:
+    - prim: {type: box, size: [1.2, 0.04, 0.3]}
+    - xform: {translate: [0, 0.18, 0.47]}
