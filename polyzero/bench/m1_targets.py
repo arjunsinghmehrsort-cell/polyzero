@@ -11,22 +11,11 @@ import numpy as np
 from .. import ir
 from ..config import load_config
 from ..judge.checks import check
+from ..judge.soft import box_soup, mean_iou  # noqa: F401  (one shared gate metric, D28)
 from ..kernel import build
 from ..render import camera_rig, frame, rasterise, triangle_soup
 
 ROOT = Path(__file__).resolve().parents[2]
-
-
-def box_soup(verts):
-    low, high = verts.min(axis=0), verts.max(axis=0)
-    c = np.array([[x, y, z] for x in (low[0], high[0]) for y in (low[1], high[1])
-                  for z in (low[2], high[2])])
-    faces = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1),
-             (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4), (1, 5, 7), (1, 7, 3)]
-    tri = c[np.array(faces)]
-    n = len(tri)
-    return {"verts": tri, "part": np.zeros(n, int), "colour": np.zeros(n, int),
-            "normal": np.zeros((n, 3))}
 
 
 def normalised(soup, target_soup):
@@ -41,11 +30,6 @@ def normalised(soup, target_soup):
 
 def silhouettes(soup, views, res, cfg):
     return (rasterise(soup, views, res, cfg)[1] >= 0).cpu().numpy()
-
-
-def mean_iou(a, b, count):
-    a, b = a[:count], b[:count]
-    return float(((a & b).sum(axis=(1, 2)) / np.maximum((a | b).sum(axis=(1, 2)), 1)).mean())
 
 
 def load_targets(cfg):

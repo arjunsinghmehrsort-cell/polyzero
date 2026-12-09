@@ -251,6 +251,53 @@ def self_intersects(mesh, tol, chunk=256):
     return False
 
 
+def _dot(a, b):
+    return (a * b).sum(-1)
+
+
+def _pairs_touch(a, b, tol):
+    """Vectorised _triangles_touch over m triangle pairs: a, b are (m, 3, 3). -> bool (m,)."""
+    hit = np.zeros(len(a), bool)
+    for x, y in ((a, b), (b, a)):
+        n = np.cross(y[:, 1] - y[:, 0], y[:, 2] - y[:, 0])
+        length = np.linalg.norm(n, axis=1)
+        n = n / np.maximum(length, EPS)[:, None]
+        ok = length >= EPS
+
+        def projects_inside(q):
+            inside = ok.copy()
+            for i in range(3):
+                inside &= _dot(np.cross(y[:, (i + 1) % 3] - y[:, i], q - y[:, i]), n) >= 0
+            return inside
+
+        height = [_dot(x[:, i] - y[:, 0], n) for i in range(3)]
+        for i in range(3):
+            q = x[:, i] - height[i][:, None] * n
+            hit |= projects_inside(q) & (np.abs(height[i]) <= tol)
+            j = (i + 1) % 3
+            crossing = height[i] * height[j] < 0
+            w = height[i] / np.where(crossing, height[i] - height[j], 1.0)
+            point = x[:, i] + (x[:, j] - x[:, i]) * w[:, None]
+            hit |= crossing & projects_inside(point)
+    for i in range(3):
+        for j in range(3):
+            p1, q1, p2, q2 = a[:, i], a[:, (i + 1) % 3], b[:, j], b[:, (j + 1) % 3]
+            d1, d2, r = q1 - p1, q2 - p2, p1 - p2
+            aa, e, f = _dot(d1, d1), _dot(d2, d2), _dot(d2, r)
+            c, bb = _dot(d1, r), _dot(d1, d2)
+            den = aa * e - bb * bb
+            safe = den > EPS
+            s_ = np.where(safe, np.clip((bb * f - c * e) / np.where(safe, den, 1.0), 0, 1), 0.0)
+            t_ = (bb * s_ + f) / np.maximum(e, EPS)
+            low, high = t_ < 0, t_ > 1
+            s_ = np.where(low, np.clip(-c / np.maximum(aa, EPS), 0, 1), s_)
+            s_ = np.where(high, np.clip((bb - c) / np.maximum(aa, EPS), 0, 1), s_)
+            t_ = np.clip(t_, 0, 1)
+            gap = np.linalg.norm(p1 + d1 * s_[:, None] - p2 - d2 * t_[:, None], axis=1)
+            hit |= gap <= tol
+    return hit
+
+
 def _touch(a, b, tol):
     """a and b are (n, 3, 3) triangle arrays."""
     a_low, a_high = a.min(axis=1), a.max(axis=1)
@@ -260,11 +307,70 @@ def _touch(a, b, tol):
     if (b_low.min(axis=0) > a_high.max(axis=0) + tol).any():
         return False
     near = ((a_low[:, None] <= b_high[None] + tol) & (b_low[None] <= a_high[:, None] + tol))
-    return any(_triangles_touch(a[i], b[j], tol) for i, j in zip(*np.nonzero(near.all(axis=2))))
+    i, j = np.nonzero(near.all(axis=2))
+    for start in range(0, len(i), 4096):
+        if _pairs_touch(a[i[start:start + 4096]], b[j[start:start + 4096]], tol).any():
+            return True
+    return False
 
 
-def check(parts, program, cfg, hidden=True) -> list:
-    """Return [Failure]; empty means every gate passes."""
+_PROFILES, _TOUCHES = {}, {}
+_CACHE_LIMIT = 8192
+
+
+def _key(mesh):
+    return hash((mesh.verts.tobytes(), tuple(mesh.faces)))
+
+
+def _profile(mesh, weld, cfg, key):
+    """Everything about one part that does not depend on the other parts (cached by content):
+    topology codes, smallest shell volume, and per-face measures the sliver rule thresholds."""
+    cached = _PROFILES.get(key)
+    if cached is not None:
+        return cached
+    area, shortest, angled, ratio = [], [], [], []
+    for face in mesh.faces:
+        points = mesh.points(face)
+        normal = newell(points)
+        lengths = np.linalg.norm(points - np.roll(points, 1, axis=0), axis=1)
+        double = float(np.linalg.norm(normal))
+        area.append(double)
+        shortest.append(float(lengths.min()))
+        if double < EPS:
+            angled.append(False)
+            ratio.append(np.inf)
+            continue
+        angles = corner_angles(points, normal)
+        bad = max(angles) > cfg["sliver_max_corner_deg"]
+        if len(points) == 3:
+            ratio.append(double / float(lengths.max()))
+        else:
+            ratio.append(np.inf)
+            bad = bad or min(angles) < cfg["sliver_min_corner_deg"]
+        angled.append(bad)
+    index = [(f[0], f[k], f[k + 1]) for f in mesh.faces for k in range(1, len(f) - 1)]
+    profile = {"soup": mesh.verts[np.array(index)], "topology": topology(mesh, weld), "volume": min(_shell_volumes(mesh)),
+               "area": np.array(area), "shortest": np.array(shortest),
+               "angled": np.array(angled), "ratio": np.array(ratio)}
+    if len(_PROFILES) >= _CACHE_LIMIT:
+        _PROFILES.clear()
+    _PROFILES[key] = profile
+    return profile
+
+
+def _touching(a, b, soups, keys, weld):
+    cached = _TOUCHES.get((keys[a], keys[b], weld))
+    if cached is None:
+        cached = _touch(soups[a], soups[b], weld)
+        if len(_TOUCHES) >= _CACHE_LIMIT:
+            _TOUCHES.clear()
+        _TOUCHES[keys[a], keys[b], weld] = cached
+    return cached
+
+
+def check(parts, program, cfg, hidden=True, intersect=True) -> list:
+    """Return [Failure]; empty means every gate passes. The search's inner loop passes
+    hidden=False, intersect=False and runs the full set on elites and the final result."""
     failures = []
 
     def fail(code, part=None, detail=""):
@@ -287,28 +393,31 @@ def check(parts, program, cfg, hidden=True) -> list:
         fail("not_grounded", detail=f"lowest point z = {every[:, 2].min():.4f} m")
 
     feature = max(2 * weld, cfg["sliver_min_feature_rel"] * float(np.linalg.norm(extent)))
-    for part in parts:
+    keys = [_key(part.mesh) for part in parts]
+    soups = []
+    for part, key in zip(parts, keys):
         mesh = part.mesh
-        for code in topology(mesh, weld):
+        profile = _profile(mesh, weld, cfg, key)
+        soups.append(profile["soup"])
+        for code in profile["topology"]:
             fail(code, part.name)
-        shapes = {_face_shape(mesh.points(f), feature, cfg) for f in mesh.faces}
-        for code in ("zero_area", "sliver"):
-            if code in shapes:
-                fail(code, part.name)
-        if any(volume <= feature ** 3 for volume in _shell_volumes(mesh)):
+        zero = profile["area"] < max(feature ** 2, EPS)
+        sliver = ~zero & ((profile["shortest"] < feature) | profile["angled"]
+                          | (profile["ratio"] < feature))
+        if zero.any():
+            fail("zero_area", part.name)
+        if sliver.any():
+            fail("sliver", part.name)
+        if profile["volume"] <= feature ** 3:
             fail("inverted_shell", part.name)
-        if self_intersects(mesh, cfg["intersect_tol_m"]):
+        if intersect and self_intersects(mesh, cfg["intersect_tol_m"]):
             fail("self_intersection", part.name)
 
     # floating: every part must connect to the rest through touching surfaces
-    soups = []
-    for part in parts:
-        index = [(f[0], f[k], f[k + 1]) for f in part.mesh.faces for k in range(1, len(f) - 1)]
-        soups.append(part.mesh.verts[np.array(index)])
     group = list(range(len(parts)))
     for i in range(len(parts)):
         for j in range(i + 1, len(parts)):
-            if _find(group, i) != _find(group, j) and _touch(soups[i], soups[j], weld):
+            if _find(group, i) != _find(group, j) and _touching(i, j, soups, keys, weld):
                 group[_find(group, j)] = _find(group, i)
     main = max(range(len(parts)), key=lambda i: sum(_find(group, k) == _find(group, i)
                                                     for k in range(len(parts))))

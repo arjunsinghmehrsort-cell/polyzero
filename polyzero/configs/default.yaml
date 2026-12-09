@@ -95,3 +95,20 @@ hidden:
   depth_eps_px: 2                  # depth-test tolerance, in pixels of the view
   max_same_part_overlap: 0.01      # shells of one part inside each other (the D23 coplanar gap)
 
+# M1.4 Judge v0 soft terms (D28)
+judge:
+  res: 128                         # resolution of the soft-term renders (same as the D11 gate metric)
+  weights: {shape: 0.30, semantic: 0.20, economy: 0.15, craft: 0.15, taste: 0.15, palette: 0.05}  # renormalised over present terms
+  shape:
+    w_iou: 0.60                    # mean orbit silhouette IoU (= the gate metric)
+    w_top_bottom: 0.10             # mean IoU of top + bottom views
+    w_depth: 0.15                  # depth agreement on shared pixels (orbit + top + bottom)
+    w_normal: 0.10                 # normal agreement on shared pixels
+    w_pull: 0.05                   # distance of candidate pixels to the target silhouette (signal when IoU = 0)
+    tau_depth: 0.25                # depth error that scores 0, as a fraction of the frame half-size
+    tau_pull: 0.10                 # mean pixel distance that scores 0, as a fraction of res
+  economy:
+    free_ratio: 1.25               # tris / target tris at or below this score 1
+    zero_ratio: 2.0                # ... falling linearly to 0 here
+  shape_at_T: 0.877                # separates I >= T+0.05 (min shape 0.892) from I <= T-0.05 (max 0.863) on sweeps + 45x45 pairs; not separable at +-0.03 or +-0.04
+
