@@ -93,6 +93,12 @@ class Mesh:
     def area(self, face):
         return float(np.linalg.norm(newell(self.points(face)))) / 2
 
+    def has_coincident_faces(self, weld):
+        """True if two faces cover the same points."""
+        grid = np.round(self.verts / weld).astype(np.int64).tolist()
+        keys = {tuple(sorted(tuple(grid[i]) for i in f)) for f in self.faces}
+        return len(keys) != len(self.faces)
+
     def edge_faces(self):
         """edge -> [face index, ...]"""
         out = {}

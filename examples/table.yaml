@@ -1,0 +1,34 @@
+object: table
+polyir_version: 1
+palette: ["#A9714B", "#6B4226"]
+budget: tiny
+parts:
+  - name: top
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.4, 0.8, 0.06]}
+      - xform: {translate: [0, 0, 0.7]}
+      - extrude: {faces: top, distance: 0.012, inset: 0.05}
+  - name: leg_front
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.08, 0.08, 0.7]}
+      - taper: {axis: z, factor: 1.4}
+      - bevel: {edges: bottom_ring, width: 0.01, segments: 1}
+      - xform: {translate: [0.6, -0.3, 0]}
+  - name: leg_back
+    parent: leg_front
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.08, 0.08, 0.7]}
+      - taper: {axis: z, factor: 1.4}
+      - bevel: {edges: bottom_ring, width: 0.01, segments: 1}
+      - xform: {translate: [0, 0.6, 0]}
+  - name: apron
+    parent: top
+    color: 1
+    mirror: y
+    ops:
+      - prim: {type: box, size: [1.2, 0.04, 0.08]}
+      - xform: {translate: [0, -0.32, -0.08]}

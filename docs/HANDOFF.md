@@ -11,14 +11,12 @@ low-poly meshes only, flat colours (texture later), editable output, better than
 open source, trainable on his own PC. Design went through 4 critique rounds (artist, game dev, ML, end user).
 
 ## Where we are now
-- Design complete (v2, after review). **M0 in progress:** T1 and T2 done (`polyzero/ir`, 143 tests pass).
-- T0: all checked except ROCm PyTorch (see `docs/ENV.md`).
+- Design complete (v2, after review). **M0 built** (T0–T7): IR, kernel, checks, Blender compiler, parity, 5 examples. See IMPLEMENTATION.md.
+- Waiting on: advisor PASS for the M0 gate, and Arjun's visual check (`docs/previews/*.png`, open `out/examples/*.blend`). Arjun also reviews D18, D20, D21, and picks a git author name/email (repo-local placeholder now).
 - Local git repo on `main` (2026-12-09). No remote. Commit only when Arjun asks; never push without their say.
 
 ## Where we left off — exact next step
-**M0 T3: Python reference kernel.** Send the plan to the advisor first; rules T3 must follow are in IMPLEMENTATION.md §2.
-- Finish T0: PyTorch GPU check, update `docs/ENV.md`.
-- Then T4 validity checks → T5 Blender compiler → T6 parity → T7 examples.
+**M0 gate, then M1 (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 20 simple props).** Advisor plans M1 first. Arjun does D12 (10 prompts on Meshy/Tripo) around M1. Log out/in once so the `render`/`video` groups apply (GPU already works).
 
 ## Last 10 decisions (full list in DECISIONS.md)
 - D06 Triangle budget tiers 100–20,000 (Tiny/Small/Medium/Large/Huge), budget is an input.

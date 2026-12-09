@@ -58,6 +58,8 @@ def _local(part, cfg):
         try:
             mesh = prims.make(op.params) if op.kind == "prim" else apply(mesh, op, cfg)
             mesh = mesh.finalize(cfg["planar_tol_m"])
+            if mesh.has_coincident_faces(cfg["weld_distance_m"]):
+                raise KernelError("coincident_faces")
         except KernelError as e:
             e.part, e.op_index = part.name, index
             raise

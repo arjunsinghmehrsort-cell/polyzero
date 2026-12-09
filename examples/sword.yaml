@@ -1,0 +1,30 @@
+object: sword
+polyir_version: 1
+palette: ["#8D99AE", "#2B2D42", "#F2C14E"]
+budget: tiny
+parts:
+  - name: pommel
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.06, 0.06, 0.04]}
+      - bevel: {edges: top_ring, width: 0.008, segments: 1}
+  - name: grip
+    parent: pommel
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.035, 0.035, 0.2]}
+      - xform: {translate: [0, 0, 0.04]}
+  - name: guard
+    parent: pommel
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.24, 0.04, 0.035]}
+      - xform: {translate: [0, 0, 0.24]}
+      - bevel: {edges: all, width: 0.006, segments: 1}
+  - name: blade
+    parent: pommel
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.05, 0.014, 0.7]}
+      - xform: {translate: [0, 0, 0.275]}
+      - taper: {axis: z, factor: 0.35}

@@ -10,7 +10,7 @@ budget_tiers:
 
 limits:
   palette_max: 16
-  name_max_len: 64
+  name_max_len: 45             # + ".mirror_x.mirror_y" fits Blender's 63
   max_ops_per_part: 32
   segments: [3, 16]
   rings: [3, 16]
@@ -42,6 +42,15 @@ parity_tolerance: 1.0e-4
 planar_tol_m: 1.0e-5
 extrude_max_residual: 0.25      # as a share of the distance
 extrude_max_miter: 4.0          # longest vertex move, in distances
+
+blender:
+  path: tools/blender/blender   # env POLYZERO_BLENDER overrides
+  timeout_s: 1800
+
+parity:
+  seed: 0
+  glb_every: 20
+  max_topology_reject_share: 0.02
 
 # hard gates
 sliver_min_corner_deg: 5.0      # faces with 4+ corners

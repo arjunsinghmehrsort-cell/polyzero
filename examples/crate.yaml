@@ -1,0 +1,23 @@
+object: crate
+polyir_version: 1
+palette: ["#8B5E3C", "#5C3D26"]
+budget: tiny
+parts:
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.0, 1.0, 0.9]}
+      - xform: {translate: [0, 0, 0.1]}
+      - extrude: {faces: side, distance: -0.05, inset: 0.12, mode: individual}
+  - name: lid
+    parent: body
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.76, 0.76, 0.04]}
+      - xform: {translate: [0, 0, 0.9]}
+  - name: skid
+    color: 1
+    mirror: y
+    ops:
+      - prim: {type: box, size: [1.0, 0.14, 0.1]}
+      - xform: {translate: [0, -0.35, 0]}

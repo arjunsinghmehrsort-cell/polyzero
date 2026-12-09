@@ -58,7 +58,7 @@ BAD = {
     "budget": (set_top("budget", "giant"), "budget"),
     "budget_type": (set_top("budget", ["small"]), "budget"),
     "name_case": (set_part(0, "name", "Base"), "parts[0]"),
-    "name_long": (set_part(1, "name", "a" * 65), "name"),
+    "name_long": (set_part(1, "name", "a" * 46), "name"),
     "name_type": (set_part(1, "name", 5), "name"),
     "name_dup": (set_part(1, "name", "base"), "duplicate"),
     "parent_missing": (set_part(1, "parent", "nope"), "parent"),

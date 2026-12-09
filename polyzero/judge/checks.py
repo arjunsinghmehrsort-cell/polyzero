@@ -23,14 +23,12 @@ def _find(parent, i):
     return i
 
 
-def _topology(mesh, weld):
+def topology(mesh, weld):
     """Failure codes from connectivity alone."""
     codes = []
     if any(len(set(f)) != len(f) for f in mesh.faces):
         codes.append("repeated_vertex")
-    keys = [tuple(sorted(map(tuple, np.round(mesh.points(f) / weld).astype(int).tolist())))
-            for f in mesh.faces]
-    if len(set(keys)) != len(keys):
+    if mesh.has_coincident_faces(weld):
         codes.append("duplicate_face")
     directed = {}
     for face in mesh.faces:
@@ -172,7 +170,7 @@ def check(parts, program, cfg) -> list:
     feature = max(2 * weld, cfg["sliver_min_feature_rel"] * float(np.linalg.norm(extent)))
     for part in parts:
         mesh = part.mesh
-        for code in _topology(mesh, weld):
+        for code in topology(mesh, weld):
             fail(code, part.name)
         shapes = {_face_shape(mesh.points(f), feature, cfg) for f in mesh.faces}
         for code in ("zero_area", "sliver"):

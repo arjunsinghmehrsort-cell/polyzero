@@ -63,7 +63,11 @@ def random_program(rng, cfg, max_parts=4, max_ops=3, budget="huge") -> Program:
         if params["type"] in ("cyl", "cone", "uvsphere", "torus"):
             params["segments"] = rng.randint(*cfg["limits"]["segments"])
         ops = [Op("prim", params)]
-        ops += [_op(rng.choice(OPS), rng, cfg, size) for _ in range(rng.randint(0, max_ops))]
+        for _ in range(rng.randint(0, max_ops)):
+            op = _op(rng.choice(OPS), rng, cfg, size)
+            if op.params.get("mode") == "radial":  # move off the axis first
+                ops.append(Op("xform", {"translate": [_snap(max(size) * 1.5, grid), 0.0, 0.0]}))
+            ops.append(op)
         parent = rng.choice(parts).name if parts and rng.random() < 0.6 else None
         mirror = rng.choice(["x", "y"]) if rng.random() < 0.1 else "none"
         parts.append(Part(f"part_{i}", ops, parent, rng.randrange(len(palette)), 0, mirror))

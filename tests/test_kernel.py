@@ -290,3 +290,26 @@ def test_extrude_pinched_region_is_an_error():
     with pytest.raises(KernelError) as e:
         ops.extrude(m, chosen, 0.2, "region", CFG)
     assert e.value.code == "pinched_region"
+
+
+@pytest.mark.parametrize("ops_", [
+    # two coplanar halves of the top, extruded one by one: walls back to back
+    [prim(), {"loopcut": {"axis": "x", "position": 0.5}},
+     extrude("top", 0.2, mode="individual")],
+    # copies that land exactly on each other
+    [prim(), {"array": {"mode": "radial", "count": 4, "axis": "z"}}],
+    [prim(), {"array": {"mode": "linear", "count": 3, "offset": [0, 0, 2]}},
+     {"array": {"mode": "linear", "count": 2, "offset": [0, 0, 2]}}],
+], ids=["back_to_back_walls", "radial_on_axis", "repeated_array"])
+def test_coincident_faces_are_an_error(ops_):
+    with pytest.raises(KernelError) as e:
+        mesh(*ops_)
+    assert e.value.code == "coincident_faces"
+
+
+def test_recess_through_the_far_side_is_an_error():
+    # the slope is thinner than the recess is deep: the floor would pierce the bottom
+    with pytest.raises(KernelError) as e:
+        mesh(prim("wedge", (0.95, 0.93, 1.12)),
+             extrude("side_-y", -0.14, inset=0.06))
+    assert e.value.code == "pierce"

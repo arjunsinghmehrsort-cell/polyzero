@@ -1,6 +1,6 @@
 # PolyZero — IMPLEMENTATION
 
-Status: **M0 in progress.** T1, T2 done; T0 waiting on the PyTorch install. Next: T3 (advisor reviews the plan first).
+Status: **M0 built, waiting for the gate:** advisor PASS, then Arjun's visual check of the 5 examples (`docs/previews/*.png`, `out/examples/*.blend`).
 Full design doc: https://claude.ai/artifact/ENcKRehCa5bUKSQ8quniTt — the essentials are copied here.
 
 ---
@@ -55,6 +55,15 @@ parts:
 - No-op `xform` / `taper` are invalid. Canonical form: defaults filled, 4 decimals, parts sorted by name, op order kept.
 - CLI: `python -m polyzero.ir validate|canon|convert <in> [out]`.
 
+### Commands
+```bash
+.venv/bin/python -m pytest                      # ~40 s, includes Blender tests
+.venv/bin/python -m polyzero.ir validate|canon|convert in.yaml [out]
+.venv/bin/python -m polyzero.blender examples/crate.yaml out/crate.glb out/crate.blend docs/previews/crate.png
+.venv/bin/python -m polyzero.blender.parity --count 1000   # ~5 min
+```
+Limits: parts' names ≤45 characters (Blender cuts names at 63; mirror copies add 18).
+
 ### T3 must follow (D18)
 - Selection by face normal (`selector_normal_cos`) in the part's local space at that op.
 - `taper`/`loopcut` measure along the current bounding box; taper is 1 at the min end, `factor` at the max end.
@@ -74,7 +83,7 @@ parts:
 Build in quads/n-gons; count tris after triangulation.
 
 ## 4. Judge
-Hard gates (fail → 0): exports without error; no non-manifold/zero-area faces; no floating parts; within tri budget; within size bounds; no sliver tris (angle < 5°); < 10% tris hidden from all cameras.
+Hard gates (fail → 0): exports without error; no non-manifold/zero-area faces; no floating parts; within tri budget; within size bounds; no sliver or collapsed faces (rule D21; numbers in config); < 10% tris hidden from all cameras.
 Soft terms (weights): shape match 0.30 (multi-view silhouette IoU + depth/normal), semantic match 0.20, economy 0.15, craft 0.15 (symmetry, game-cam silhouette, bevel consistency, grid), taste 0.15 (Bradley–Terry critic), palette 0.05.
 Anti-hacking: held-out semantic encoder for eval only; weekly human audit; Judge version pinned per run.
 
@@ -100,14 +109,14 @@ tests/
 ## 6. M0 — Task List → Implementation Plan → Verification
 
 ### Task List
-- [ ] T0 Environment check (sudo, render/video groups, rocminfo gfx1200, venv, ROCm PyTorch sees GPU, Blender 4.x headless works). Write results to `docs/ENV.md`.
+- [x] T0 Environment check (sudo, render/video groups, rocminfo gfx1200, venv, ROCm PyTorch sees GPU, Blender 4.x headless works). Write results to `docs/ENV.md`.
 - [x] T1 Repo skeleton + `pyproject.toml` + `configs/default.yaml` + pytest.
 - [x] T2 PolyIR schema (pydantic or dataclasses), YAML/JSON load/save, validator, canonical form + hash.
-- [ ] T3 Python reference kernel: half-edge (or simple indexed) mesh; ops prim, xform, extrude, inset, bevel(1–2 seg), taper, mirror, array, loopcut; semantic selectors; part tree transforms.
-- [ ] T4 Validity checks: non-manifold, zero-area, flipped normals, floating parts, tri count, bbox, sliver angle.
-- [ ] T5 `blender/compile.py`: same PolyIR → bpy objects (one per part, palette materials, flat shading) → .blend/.glb.
-- [ ] T6 Parity test: 1,000 random valid programs; compare vertex positions (tolerance 1e-4) and face counts kernel vs Blender.
-- [ ] T7 5 hand-written example programs (crate, barrel, street lamp, table, sword) + rendered previews.
+- [x] T3 Python reference kernel: half-edge (or simple indexed) mesh; ops prim, xform, extrude, inset, bevel(1–2 seg), taper, mirror, array, loopcut; semantic selectors; part tree transforms.
+- [x] T4 Validity checks: non-manifold, zero-area, flipped normals, floating parts, tri count, bbox, sliver angle.
+- [x] T5 `blender/compile.py`: same PolyIR → bpy objects (one per part, palette materials, flat shading) → .blend/.glb.
+- [x] T6 Parity (D20): 1,000 programs that build with sound topology; Blender holds the kernel's faces index by index, positions ≤1e-4, seams, GLB triangle count, plus bmesh oracles (manifold, area, volume, normals, `validate()` unchanged).
+- [x] T7 5 hand-written example programs (crate, barrel, street lamp, table, sword) + rendered previews.
 
 ### Implementation Plan
 - Pure Python/numpy kernel first; no GPU needed in M0.
@@ -129,3 +138,5 @@ M2 procedural generators (3 categories) + imitation policy · M3 MCTS + self-pla
 ## 9. Change log (what Claude changed)
 - 2026-12-09: Design only. Created docs trio. No code.
 - 2026-12-09: T1 skeleton, config, LICENSE. T2 `polyzero/ir` (143 tests pass). Fixed street_lamp example (pole translate 1.65 → 0.15, D18). Added `.claude/agents/advisor.md`. Local `git init` (no remote).
+- 2026-12-09: T3 `polyzero/kernel`, T4 `polyzero/judge/checks.py`, `ir/random_program.py`. 274 tests. Known limits: bevel raises on corners with 2+ unselected edges between selected ones (e.g. icosphere); self-intersection inside a part is only guarded for recesses that leave the bounding box (`pierce`); two shells touching at one point after `mirror` is left to the gate; `< 10% hidden tris` gate waits for the M1 renderer.
+- 2026-12-09: T5 `polyzero/blender` (compile, run, preview, parity), T7 `examples/` + `docs/previews/`. Kernel now also refuses `coincident_faces` and recess `pierce`. PyTorch GPU check passed (T0 done).

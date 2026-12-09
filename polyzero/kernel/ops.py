@@ -182,6 +182,12 @@ def extrude(mesh, selected, distance, mode, cfg):
                     if np.dot(unit(newell(points)), mesh.normal(mesh.faces[outside])) < -0.999:
                         raise KernelError("fold", "wall lies back on the neighbouring face")
                 faces.append(wall)
+    if distance < 0:  # a recess must stay inside the part it was cut from
+        low, high = mesh.verts.min(axis=0), mesh.verts.max(axis=0)
+        moved = np.array(verts[len(mesh.verts):])
+        slack = cfg["weld_distance_m"]
+        if len(moved) and ((moved < low - slack) | (moved > high + slack)).any():
+            raise KernelError("pierce", "recess leaves the part's bounding box")
     return Mesh(verts, faces, mesh.seams)
 
 
