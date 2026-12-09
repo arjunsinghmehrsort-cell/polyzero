@@ -6,45 +6,38 @@
 ## Where we started (9 Dec 2026)
 Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-poly meshes only, flat colours, editable output, better than Claude in this one niche, open source, trainable on his own PC. Design went through 4 critique rounds.
 
-## Where we are now (9 Dec 2026)
-- **M0 is built and committed (T0–T7)**: PolyIR, Python kernel, validity checks, Blender compiler, parity test, 5 example objects. 292 tests pass. Parity: 1,000 programs, 0 mismatches. PyTorch 2.14.1 ROCm sees the RX 9060 XT.
-- **Advisor gate for M0: PASS** (commit f05137d). **M0 is not closed until Arjun** has done the visual check and reviewed D18/D20/D21.
-- **Git:** local repo on `main`, 5 commits on top of GitHub's "Initial commit". Remote `origin` = https://github.com/arjunsinghmehrsort-cell/polyzero.git. **PUSHED 9 Dec 2026** (Arjun ran `git push`; remote `main` = b84a624, includes pre-M1 #1, #6, #2). The Claude GitHub connector is read-only (403 on writes), so pushes stay with Arjun in the Terminal. Arjun gave permission to push. Claude can't type the login, so Arjun runs the push himself (see "Where we left off").
-- Author on commits is a placeholder: `Arjun <arjun@users.noreply.invalid>`.
+## Where we are now (9 Dec 2026, evening)
+- **M0 done** (advisor PASS). **Pre-M1 list done.** **M1.1–M1.4 done, each with advisor PASS:** renderer (D25), 45 game-asset targets in `targets/m1v2/` with T = 0.85 (D26), hidden-geometry gate (D27), Judge v0 soft terms (D28). 366 tests pass.
+- **M1.5 (CMA-ES refinement) is IN PROGRESS.** Done: `cma` 4.6.0 installed in `.venv` and in `pyproject.toml` (Arjun approved; D29), `polyzero/search/cmaes.py` (ask/tell wrapper, `tests/test_cmaes.py`), `polyzero/search/params.py` (extract / write-back with the advisor's encodings, bounds and nudges, `tests/test_params.py`), `refine:` block in default.yaml. The full advisor plan is in IMPLEMENTATION.md §7 under "M1.5 detailed plan".
+- **Goal (D29):** PolyZero must run on low-end PCs (weak or no GPU). Prefer light deps, keep CPU paths, measure on CPU too.
+- **Git:** GitHub `main` was pushed by Arjun with `scripts/push_to_github.sh` (wizard: short-lived token, hidden entry, checks the token first, verifies the push). Later commits are local until he runs it again. Author is still the placeholder `Arjun <arjun@users.noreply.invalid>`.
 
-## Where we left off — exact next step
-1. **Push to GitHub (Arjun, in the Terminal panel):** the last tries failed (403 = token has no write access; once the token was typed into the Username field). Fix: make a **classic** token with the `repo` scope (GitHub → Settings → Developer settings → Personal access tokens → Tokens (classic)), then
-   `cd ~/polyzero && git push -u origin main` — Username `arjunsinghmehrsort-cell`, Password = the token. Then tell Claude, who checks that the 59 files and history are on GitHub.
-2. **Revoke the old token** that was pasted into the chat (it is exposed). Never paste tokens into chat.
-3. **M1** (renderer → Judge v0 → search-only builder; kill checkpoint D11: rebuild 45 props (D11 judged on the 32 tier 1+2, D26)). Advisor plans it first. Do first the advisor's pre-M1 list (below).
-
-## Advisor's list before M1
-**Order (advisor, 9 Dec): 6 (done), 2 (done, D22), 3 (done), 4 (done, D23), 5 (done). **Pre-M1 list is complete. M1 is planned in IMPLEMENTATION.md §7 (D24); M1.1 (renderer on ROCm) is DONE (D25). M1.2 redone (D26: 45 game-asset props in `targets/m1v2/`, T = 0.85, frozen manifest; advisor first said FAIL on hidden triangles, which M1.3 must define by area and calibrate on these props) is DONE. M1.3 (hidden-geometry gate, D27, `judge/hidden.py`) is DONE. M1.4 (Judge v0 soft terms, D28, `judge/soft.py`) is DONE (advisor PASS after two cache fixes). Next step is M1.5 (CMA-ES refinement; add `cma` to pyproject), one step per session.** Item 1 is DONE: build 16→8 ms (crate), `python -m polyzero.bench.build_time`; don't defer `finalize` (changes output). Traps — #6: shells = connected components after weld, match by sorted (volume, centroid). #2: clamp to ~0.45 of the face limit, log a new D-number, empty selection → decide error vs dropped no-op, re-measure failures (<10%). #3: test icosphere + cylinder caps. #4: in judge checks with a broadphase, skip triangle pairs sharing a vertex/edge. #5: new examples must pass #4.
-1. ~~Measure kernel build time~~ (done)
-2. ~~40.6% of random programs fail to build~~ (done, D22: now 23% in the bench, 17% in the parity generator; parity 1,000 programs 0 mismatches; advisor reviewed, 3 fixes applied). Top remaining: bevel_complex_corner (item 3), coincident_faces, no_cut.
-3. ~~Bevel corners with 2+ unselected edges~~ (done: 29 → 6 of 300; kernel failure 15% bench / 12% parity generator; target <10% needs no_cut / coincident_faces work, not required for M1).
-4. ~~Self-intersection check inside a part~~ (done, D23).
-5. ~~Add one Small and one Medium example~~ (done: well, watchtower).
-6. ~~Parity oracle: volume per shell~~ (done; 1,000-program parity: 0 mismatches, PASS).
+## Where we left off — exact next step (M1.5, follow the plan in IMPLEMENTATION.md §7)
+1. **Speed fix (step 3 of the plan)** in `kernel/build.py` + `judge/checks.py`: per-part build cache with the pose taken out, `PartMesh.key` / `PartMesh.place`, gate profile keyed by `key`, world-space `soup` out of the cached profile, touch cache keyed by relative placement, skip `analyse` per evaluation. Add bench rows "all parts rigidly moved" (score p95 < 20 ms) and "build, poses moved" (p95 < 5 ms). Measured before: build watchtower 256 ms, cold check 188 ms → ~470 ms per evaluation.
+2. **`search/refine.py`**: stages A (poses) / B (per-part blocks) / C (polish), IPOP, snap step for contact and grounding, D28 final-result rule with full gates on the archive.
+3. **Discrete enumeration** (segments, array count ±1).
+4. **`bench/refine_examples.py`** (21 runs: 7 examples × seeds 0–2, noise in units, start IoU 0.40–0.88) and pytest (crate + sword, seed 0, ≤ 60 s). Pass: all 21 reach IoU ≥ 0.95 and pass the full gates.
+5. Advisor gate → docs → commit. Then M1.6 (greedy part addition) and M1.7 (D11 gate).
+- Not measured yet: anything on CPU only (D29). Do it for the Judge and the refinement before M1.7.
 
 ## Queue for Arjun (needs him, not Claude)
-1. Look at `docs/previews/*.png` (now 7, incl. well and watchtower) and open `out/examples/*.blend` in Blender.
+1. Look at `docs/previews/*.png` and `out/targets2/*.png` (45 targets); open `.blend` files in Blender when you can.
+2. Run `./scripts/push_to_github.sh` whenever you want the latest commits on GitHub; delete the token afterwards (and any old ones pasted in chat).
 2. Review D18, D20, D21 in DECISIONS.md.
 3. Pick the git author name/email (change before pushing, or history must be rewritten later).
 4. Log out and in once (render/video groups). GPU already works.
 5. D12: run 10 of your prompts on Meshy and Tripo free tiers and save the results (M1 baseline).
 
 ## Last 10 decisions (full list in DECISIONS.md)
-- D12 Baseline: Arjun tests 10 prompts on Meshy/Tripo free tiers.
-- D13 All building happens in Claude Code inside the project folder.
-- D14 Data: procedural generators first; CC0/CC-BY only, licence per item.
-- D15 Python first (PyTorch on ROCm); Rust later only for hot paths.
-- D16 Timeline: wk1 M0–M1, wk2–3 M2, wk4–6 M3, wk7–10 M4–M5 (v0.1).
-- D17 Opus advisor designs and reviews; Sonnet builds.
-- D18 Geometry conventions (prim origin bottom-centre; xform order; mirror copies subtree; Blender gets JSON). **Arjun to review.**
-- D19 While Arjun is away: work without waiting; queue what needs permission.
-- D20 Parity: Blender runs the same numpy kernel; bmesh is the independent oracle. **Arjun to review.**
-- D21 Sliver gate judges authored faces, not triangles. **Arjun to review.**
+- D20 Parity: Blender runs the same numpy kernel; bmesh is the oracle. **Arjun to review.**
+- D21 Sliver gate judges authored faces. **Arjun to review.**
+- D22 Kernel repairs (clamps too-wide widths, drops empty selections).
+- D23 Self-intersection gate per part.
+- D24 M1 plan; D25 renderer (orthographic, framed from the target).
+- D26 45 game-asset targets, T = 0.85, D11 judged on the 32 tier 1+2 props. **Arjun to review** (Claude-written props).
+- D27 Hidden-geometry gate (area-based, contact faces excused).
+- D28 Judge v0 soft terms; final-result rule picks by IoU, not total.
+- D29 Low-end-PC goal; `cma` via a thin wrapper.
 
 ## Known issues
 - Kernel limits: bevel fails on corners with 2+ unselected edges; self-intersection inside a part only guarded for recesses (`pierce`).

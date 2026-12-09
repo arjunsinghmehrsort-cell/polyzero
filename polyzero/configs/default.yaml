@@ -112,3 +112,22 @@ judge:
     zero_ratio: 2.0                # ... falling linearly to 0 here
   shape_at_T: 0.877                # separates I >= T+0.05 (min shape 0.892) from I <= T-0.05 (max 0.863) on sweeps + 45x45 pairs; not separable at +-0.03 or +-0.04
 
+# M1.5 CMA-ES refinement (D29; advisor plan in IMPLEMENTATION.md §7)
+refine:
+  units: {translate_rel: 0.05, rot_deg: 15.0, log: 1.25, logit: 0.5}  # one search unit: 0.05 x target diagonal, 15 deg, x1.25, 0.5 logit
+  bounds: {translate_rel: 0.5, log_factor: 4.0, loopcut: [0.02, 0.98]}  # start +- 0.5 D; sizes start x [1/4, 4]
+  sigma0: 0.5
+  pose_evals: 600
+  block_evals: 150
+  polish_evals: 300
+  polish_sigma: 0.2
+  ipop_restarts: 2
+  tolx: 0.02
+  tolfun: 1.0e-4
+  max_seconds: 120
+  elites: 8
+  snap_max_iou_drop: 0.005
+  enum_evals: 100
+  build_error_fitness: 3.0          # objective value for a program that does not build (worse than any gate failure)
+  test_noise: {sigma: 1.0, clip: 2.0, start_iou: [0.40, 0.88], tries: 20}
+

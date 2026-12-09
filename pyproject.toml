@@ -10,7 +10,7 @@ license = "Apache-2.0"
 # 3.11 is Blender 4.5's Python; polyzero.ir must run there too.
 requires-python = ">=3.11"
 # torch is installed separately from the ROCm index (see docs/ENV.md).
-dependencies = ["numpy", "pyyaml"]
+dependencies = ["numpy", "pyyaml", "cma>=4,<5"]  # cma: CMA-ES (BSD-3, pure python), M1.5
 
 [project.optional-dependencies]
 dev = ["pytest"]
