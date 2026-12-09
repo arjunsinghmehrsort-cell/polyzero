@@ -67,6 +67,30 @@ def test_same_part_overlap_fails():
     assert "self_intersection" in codes(parts)
 
 
+def test_junk_in_closed_cavity_fails():
+    plates = [solid((1, 1, 0.05), (0, 0, 0), "floor"), solid((1, 1, 0.05), (0, 0, 0.95), "lid"),
+              solid((0.05, 1, 0.9), (-0.475, 0, 0.05), "left"), solid((0.05, 1, 0.9), (0.475, 0, 0.05), "right"),
+              solid((0.9, 0.05, 0.9), (0, -0.475, 0.05), "front"), solid((0.9, 0.05, 0.9), (0, 0.475, 0.05), "back")]
+    parts = parts_of(*plates, solid((0.4, 0.4, 0.35), (0, 0, 0.05), "junk"))
+    found = hidden_failures(parts, CFG)
+    assert {f.code for f in found} == {"hidden_area", "hidden_part"}
+    assert [f.part for f in found if f.code == "hidden_part"] == ["junk"]
+
+
+def test_examples_pass_hidden():
+    from pathlib import Path
+    from polyzero import ir
+    for path in sorted((Path(__file__).resolve().parents[1] / "examples").glob("*.yaml")):
+        parts = build(ir.load(path), CFG)
+        assert hidden_failures(parts, CFG) == [], path.name
+
+
+def test_subpixel_exposed_box_counts_as_seen():
+    # 0.002 m box on a 1 m base: each face is far under 1 px^2 at 512 px (a pixel is ~4 mm)
+    parts = parts_of(solid((1, 1, 1), (0, 0, 0), "base"), solid((0.002, 0.002, 0.002), (0, 0, 1.0), "speck"))
+    assert measure(parts, CFG)["area"] == 0
+
+
 def test_check_runs_the_gate_unless_told_not_to():
     parts = parts_of(solid((1, 1, 1), (0, 0, 0), "shell"), solid((0.4, 0.4, 0.6), (0, 0, 0.1), "junk"))
     prog = program(solid((1, 1, 1), (0, 0, 0), "shell"), solid((0.4, 0.4, 0.6), (0, 0, 0.1), "junk"))

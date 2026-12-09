@@ -91,5 +91,7 @@ hidden:
   low_orbit_elevation_deg: -20.0   # extra low orbit views (same count as render.orbit_views) so undersides count as seen
   max_area_fraction: 0.10          # whole model: area hidden and not an honest contact face
   max_shell_fraction: 0.60         # one connected piece of a part: same measure
+  subpixel_area_px2: 1.0           # a triangle smaller than this in a view counts as seen if its centroid is not occluded
+  depth_eps_px: 2                  # depth-test tolerance, in pixels of the view
   max_same_part_overlap: 0.01      # shells of one part inside each other (the D23 coplanar gap)
 

@@ -15,10 +15,10 @@ BARY = np.array([[1 / 3, 1 / 3, 1 / 3], [.6, .2, .2], [.2, .6, .2], [.2, .2, .6]
                  [.2, .4, .4], [.4, .2, .4], [.4, .4, .2]])
 
 
-def shells(soup):
-    """Shell index per triangle: connected pieces of one part (welded vertices)."""
+def shells(soup, weld):
+    """Shell index per triangle: connected pieces of one part (vertices welded at `weld`)."""
     tri, n = soup["verts"], len(soup["verts"])
-    key = np.round(tri.reshape(-1, 3) / 1e-4).astype(np.int64)
+    key = np.round(tri.reshape(-1, 3) / weld).astype(np.int64)
     _, inv = np.unique(key, axis=0, return_inverse=True)
     inv = inv.reshape(n, 3)
     parent = list(range(n))
@@ -103,10 +103,10 @@ def visible(soup, views, res, cfg, dev=None):
         corners = project(tri.reshape(-1, 3), [v], res)
         x, y = corners[0][0].reshape(n, 3), corners[1][0].reshape(n, 3)
         small = np.abs((x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0])
-                       - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])) / 2 < 1.0
+                       - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])) / 2 < cfg["hidden"]["subpixel_area_px2"]
         inside = (px[k] >= 0) & (px[k] < res) & (py[k] >= 0) & (py[k] < res)
         zb = depth[k][np.clip(py[k].astype(int), 0, res - 1), np.clip(px[k].astype(int), 0, res - 1)]
-        seen |= (soup["normal"] @ v["back"] > 0) & small & inside & (pz[k] <= zb + 2 * v["half"] / res)
+        seen |= (soup["normal"] @ v["back"] > 0) & small & inside & (pz[k] <= zb + cfg["hidden"]["depth_eps_px"] * 2 * v["half"] / res)
     return seen
 
 
@@ -117,7 +117,7 @@ def measure(parts, cfg, dev=None):
     soup = triangle_soup(parts)
     tri, n = soup["verts"], len(soup["verts"])
     area = _areas(tri)
-    shell = shells(soup)
+    shell = shells(soup, weld)
     seen = visible(soup, views_for(soup, cfg), h["res"], cfg, dev)
     bad = np.zeros(n)
     for t in np.nonzero(~seen)[0]:
