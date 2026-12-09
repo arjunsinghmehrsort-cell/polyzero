@@ -146,7 +146,7 @@ Renderer → Judge v0 → search-only builder → **D11 kill gate**. One session
 - If the GPU path fails, use the numpy fallback (slow but correct).
 
 ### Verification (D11 gate)
-- ≥16 of 20 props reach IoU ≥ T, ≥18 of 20 identified correctly, every output passes all hard gates, each prop ≤10 min, `pytest` green. A contact sheet (target vs rebuild) is saved for Arjun (not blocking). **Fail = stop and redesign (D11).** The advisor runs the gate before any PASS.
+- on the 32 tier 1+2 props (D26): ≥26 reach IoU ≥ T, ≥29 identified correctly (tier 3, 13 props, reported only), every output passes all hard gates, each prop ≤10 min, `pytest` green. A contact sheet (target vs rebuild) is saved for Arjun (not blocking). **Fail = stop and redesign (D11).** The advisor runs the gate before any PASS.
 - Notes: §7's old wording "renders/images" is renders only for the gate (D11). D12 (Meshy/Tripo baseline) stays Arjun's and does not block the gate.
 
 ## 8. Remaining milestones
