@@ -141,9 +141,9 @@ refine:
     evals: 40                       # warm CMA-ES polish per neighbour (changed part's params + parent/children pose); D36 fix: 100 -> 40
     max_polish: 6                   # polishes per pass, in order of unpolished fitness gain (the eval count sets the cost; the clock is a safety net)
     polish_sigma: 0.2
-    min_gain: 1.0e-4                # accept: search fitness gain above this over the incumbent AND over a control polish of it ...
-    iou_tol: 0.002                  # ... IoU drop at most this, and IoU stays >= T unless it was below T
-    screen_iou: 0.05                # skip the polish when the unpolished IoU drops more than this
+    min_gain: 1.0e-4                # polish only a neighbour whose UNPOLISHED gain is above this; accept: gain above this over the incumbent AND over a control polish of it ...
+    iou_tol: 0.0                    # ... and IoU must not drop (0.002 let a 0.00014-gain, -0.0004-IoU false accept through, well s1; true small recoveries had IoU change >= 0)
+    screen_iou: 0.05                # skip the polish when the unpolished IoU drops more than this (or a hard gate fails, or it does not gain)
     passes: 3                       # first accept wins a pass, then all neighbours are re-scored: at most passes-1 accepts plus a confirming pass
     max_seconds: {tiny: 30, small: 60, medium: 90, large: 90, huge: 90}  # own cap, after the search cap and the final phase
   build_error_fitness: 3.0          # objective value for a program that does not build (worse than any gate failure)

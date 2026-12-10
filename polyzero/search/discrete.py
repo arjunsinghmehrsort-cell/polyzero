@@ -4,7 +4,9 @@ Runs AFTER the D28 final rule, on the chosen result. The discrete knobs are prim
 (cyl, cone, uvsphere, torus; never a bevel's `segments`) and array `count` (linear and radial).
 Each pass: (1) score phase - every neighbour value of every field is scored once, unpolished, on
 the incumbent's numbers (screened: a hard gate failure or an IoU drop > screen_iou drops it);
-(2) polish phase - the survivors, ranked by unpolished fitness gain (best first, `_rank`), get a
+(2) polish phase - the survivors whose unpolished fitness gain exceeds min_gain (11 Dec: every
+true recovery measured had it, min +0.00031; both false accepts did not), ranked by that gain
+(best first, `_rank`), get a
 warm CMA-ES polish of the changed part's own params (pose + shape) and its parent's and children's
 pose params, at most `enum.max_polish` per pass; the FIRST one accepted becomes the incumbent and
 the next pass re-scores everything (fields interact). Up to `enum.passes` passes while one accepts.
@@ -148,13 +150,15 @@ def _polish(search, field, start, k):
 def enumerate_fields(search, x, s):
     """Stage E on the final result (x, its full-gate score s). Swaps search.normal for each trial
     and leaves it on the accepted structure. -> (x, s, report). Report: accepts
-    [(part, key, old, new)], tried (neighbours scored), skipped (screened out), polished,
+    [(part, key, old, new)], gains [(over incumbent, over control, IoU change, unpolished gain)]
+    per accept, tried (neighbours scored), skipped (screened out), no_gain (unpolished gain <=
+    min_gain, not polished), polished,
     controls (control polishes), evals, out_of_time, seconds."""
     from .refine import _OutOfTime
     ec, T = search.rc["enum"], search.target.threshold
     began, evals0 = time.perf_counter(), search.evals
     search.deadline = began + ec["max_seconds"][search.budget]
-    report = {"accepts": [], "tried": 0, "skipped": 0, "polished": 0, "controls": 0,
+    report = {"accepts": [], "gains": [], "tried": 0, "skipped": 0, "no_gain": 0, "polished": 0, "controls": 0,
               "evals": 0, "out_of_time": False, "seconds": 0.0}
     inc_normal, k = search.normal, 0
     inc = search.candidate(x)  # re-scored: watch terms may have been added after it was stored
@@ -176,6 +180,10 @@ def enumerate_fields(search, x, s):
                     c = _eval(search, _warm_start(search, field, old, new, inc.x))
                     if c is None or c.hard or c.iou < inc.iou - ec["screen_iou"]:
                         report["skipped"] += 1
+                        continue
+                    c = search.snap(c)  # a count change can open a contact gap the snap closes
+                    if c.fitness - inc.fitness <= ec["min_gain"]:
+                        report["no_gain"] += 1  # only a neighbour that gains unpolished is polished
                         continue
                     scored.append((c.fitness - inc.fitness, field, new, c, trial, old))
             search.set_structure(inc_normal)
@@ -200,13 +208,16 @@ def enumerate_fields(search, x, s):
                 if (full is None or full["iou_orbit"] < s["iou_orbit"] - ec["iou_tol"]
                         or (full["iou_orbit"] < T <= s["iou_orbit"])):
                     continue
-                pick = (trial, c, full, field, old, new)
+                pick = (trial, c, full, field, old, new,
+                        (round(c.fitness - inc.fitness, 5), round(c.fitness - controls[field[0]].fitness, 5),
+                         round(full["iou_orbit"] - s["iou_orbit"], 5), round(_gain, 5)))
                 break
             if pick is None:
                 break
-            inc_normal, inc, s, field, old, new = pick
+            inc_normal, inc, s, field, old, new, gains = pick
             search.set_structure(inc_normal)
             report["accepts"].append((field[0], field[3], old, new))
+            report["gains"].append(gains)
     except _OutOfTime:
         report["out_of_time"] = True
     except (KernelError, IRError):

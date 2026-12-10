@@ -124,6 +124,7 @@ def main(argv=None):
                   f"{result.evals} evals {result.seconds:5.1f} s (final {result.final_seconds:.0f} s, "
                   f"repair {result.repair_seconds:.0f} s)  "
                   f"E {result.pre_enum_iou:.3f}->{result.iou:.3f} accepts {result.enum_accepts or []} "
+                  f"{(result.enum_report or {}).get('gains') or ''} "
                   f"{result.enum_seconds:.0f} s {(result.enum_report or {}).get('evals', 0)} ev"
                   f"{' E-OUT-OF-TIME' if (result.enum_report or {}).get('out_of_time') else ''}  "
                   f"[{stages}]  {'PASS' if ok else 'MISS'}", flush=True)
@@ -145,7 +146,7 @@ def discrete_main(names, seeds, cfg):
             rows.append(ok)
             print(f"{name:12s} seed {seed}  {field[0]}.{field[3]} {old} -> {moved} -> {got}  "
                   f"accepts {report['accepts']} tried {report['tried']} skipped {report['skipped']} "
-                  f"polished {report['polished']} controls {report['controls']} evals {report['evals']}"
+                  f"polished {report['polished']} controls {report['controls']} evals {report['evals']} gains {report['gains']}"
                   f"{' OUT OF TIME' if report['out_of_time'] else ''}  {report['seconds']:.0f} s  "
                   f"{'RECOVERED' if ok else 'NOT RECOVERED'}", flush=True)
     print(f"{sum(rows)}/{len(rows)} recovered ({time.perf_counter() - began:.0f} s)")

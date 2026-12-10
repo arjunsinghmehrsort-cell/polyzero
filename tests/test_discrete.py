@@ -89,6 +89,14 @@ def test_well_wall_segments_return_to_12():
     within_budget(report)
 
 
+def test_well_drum_segments_small_gain_returns_to_8():
+    """A barely visible move (fitness gain ~3e-4, IoU +0.0009) must still be recovered."""
+    prog, field = changed(well(), "drum", "prim", "segments", 10)
+    normal, s, report = stage_e(prog, seed=1)
+    assert E.value_of(normal, field) == 8, report
+    within_budget(report)
+
+
 def test_same_seed_gives_the_same_program():
     prog, _ = changed(well(), "stones", "array", "count", 10)
     cfg = copy.deepcopy(CFG)
