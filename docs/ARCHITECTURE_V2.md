@@ -114,6 +114,63 @@ PolyZero writes **programs** (PolyIR) that build models, the way an artist works
 - Arjun's Blender sessions.
 - Self-generated data (L2, with versions and raw measures), human votes.
 
+### 3.9 Personal layer (D35): editing freedom, memory, styles
+The goal is that each user feels PolyZero understands them, so they stay because it fits them (earned loyalty), never because they are locked in.
+
+**A. Editing with full freedom** (works even when the AI misunderstands words)
+- **Select:** click a part, or paint or lasso an area with a brush or pencil, on any view. The screen selection maps to exact faces and parts through the id buffer the renderer already makes (part id + triangle id per pixel), then to a semantic PolyIR selector (`part: head, faces: region_7`).
+- **Say or pick what to do:**
+  - remove;
+  - remove and patch: the hole is filled and cleaned into a plain, polished surface (cap, bridge loops, then Judge cleanup);
+  - add or replace something here ("put a horn here");
+  - make bigger or smaller, smooth, flatten, recolour.
+  - Both ways work: words only ("remove the left horn"), selection only, or a selection plus words.
+- **Every edit is a program edit:** exact, undoable, re-runnable. This is where programs beat mesh generators, which can only regenerate a whole blob. Every edit passes the Judge before it is shown.
+- **Every edit is a lesson:** (model before, selection, instruction, model after, accepted or undone) is stored as training data (§C). This is the most valuable personal data there is.
+
+**B. Fix what big AI models get wrong** (flaw-focused training)
+- A **flaw catalogue** of where AI 3D generators fail and where players and critics look first:
+  - eyes and faces (mushy, uneven, wrong spacing);
+  - hands and fingers (fused, missing, wrong count);
+  - thin parts (straps, antennae, weapon tips, hair strands) lost or broken;
+  - broken symmetry;
+  - an invented, wrong back side;
+  - messy triangle-soup topology with no edge loops at joints (bad for animation);
+  - parts melted together instead of separate;
+  - floating bits;
+  - wrong scale or pivot.
+- Each flaw gets:
+  - a **Judge check** (e.g. eye symmetry and spacing within style rules, finger count per style, joint edge loops, thin-part survival);
+  - a **PolyBench category**, measured against the Meshy/Tripo baseline (D12);
+  - **extra training weight** in the curriculum (L4), so self-play practises exactly these regions.
+- The catalogue grows from user edits: the places users fix most often become new checks and practice targets.
+
+**C. Memory: session file → long-term profile** (the AI does not forget the user)
+- During a session, a **temporary session log** on the user's PC records commands, selections, accepted and undone results, and chosen styles.
+- When the session ends, a **distil step** turns it into:
+  1. the **user profile**: a small, readable, editable local file with favourite styles, proportions, palettes, budgets and repeated rules ("thicker legs", "no tiny details", "eyes like this");
+  2. a **compact training set** for the optional overnight learning (L8), size-capped.
+
+  Then the session log is **deleted**, so disk use stays small.
+- **Ask before remembering:** "Remember this for always, or only for this model?" One bad day must not rewrite the profile. The user can open, edit, export or wipe the profile at any time. It stays private, on their PC.
+- Every new session loads the profile first, so PolyZero starts already knowing the user.
+
+**D. Style library: the common game art styles**
+- Game art shares common styles. Most games in a style share about 90% of its conventions and add about 10% of their own signature (like most pixel-art games). PolyZero learns the conventions and lets the user add their own signature.
+- Each style is a **style card**:
+  - proportions (head-to-body ratio, limb thickness);
+  - how eyes, faces and hands are built;
+  - facet density and edge sharpness;
+  - palette rules;
+  - triangle budget;
+  - silhouette rules.
+- A style card is also a PolyIR field, so a whole game can be locked to one style for consistency.
+- Start with roughly 30–40 common styles, among them flat-shaded faceted, chibi, retro PS1-era, voxel/blocky, modular kit, stylised mobile RPG, toon, and minimal geometric.
+- Examples per style come from our own generators, openly licensed models (Kenney, Quaternius, Poly Pizza, licence per item, D14) and the user's own art. We learn styles and conventions; we do not ingest commercial game assets or reproduce a specific game's look.
+- **New styles learn fast:** because it already knows ~40, a new style is usually a mix or small change of known ones (a style adapter plus card edits from a few examples, L6). The user can also build a style from their own drawings or models.
+
+**Interfaces:** profile and style cards are versioned files (§6 rules); edits and sessions feed the same flywheel store as everything else (raw measures + versions).
+
 ## 4. Low-end targets (unmeasured goals; 4-core laptop CPU, no GPU)
 | Task | Fast | Deep |
 |---|---|---|
@@ -147,6 +204,7 @@ The hardest parts are junction deformation (armpits, hips, wing roots) and organ
 - **M3:** props-only self-play (expert iteration, cleaned hindsight, auto-curriculum); **+100 Elo gate unchanged**.
 - **Track C** (after the M3 pass): C-a → C-b kill gate → C-c → C-d → C-e (§5).
 - **M4:** library learning on props (−20% length), style adapters; character macros once Track C produces characters.
+- **Personal layer (D35):** from M2, log every edit and session in the flywheel store and add `style` (style card) to PolyIR on paper; M4 adds the first style cards and the flaw catalogue checks for props; **M5 ships region editing (select + remove/patch/add/replace), the session log → profile distil step and the style picker with v0.1**; character flaw checks (eyes, hands, joints) join Track C.
 - **Before M5:** Rust kernel + Judge ≤ 10 ms/eval on 4 cores (numpy oracle kept for parity).
 - **M5:** taste critic, PolyBench (props, then characters as Track C delivers; 1/2/4/6 views), ratchet, **v0.1 with Nano on CPU**.
 - **M6+:** more categories, texture stage design, local sleep (L8), C-d/C-e if not done.
