@@ -56,7 +56,9 @@ class Target:
         j = cfg["judge"]
         self.res = j["res"]
         soup = triangle_soup(parts)
-        self.views = camera_rig(cfg, *frame(soup["verts"].reshape(-1, 3)))
+        every = soup["verts"].reshape(-1, 3)
+        self.diagonal = float(np.linalg.norm(every.max(axis=0) - every.min(axis=0)))  # D (M1.5 units)
+        self.views = camera_rig(cfg, *frame(every))
         self.half = self.views[0]["half"]
         names = [v["name"] for v in self.views]
         count = cfg["render"]["orbit_views"]
@@ -106,20 +108,35 @@ def _empty(failures):
     return out
 
 
-def score(parts, program, target, cfg, gates="fast"):
+def part_visibility(ch, soup, count):
+    """Share of each part's triangle area seen in some view of the id buffer: (count,) array.
+    Free: it reuses the render score() already made (11 views at the Judge resolution)."""
+    ids = ch["tri"].reshape(-1)
+    seen = np.zeros(len(soup["part"]), bool)
+    seen[torch.unique(ids[ids >= 0]).cpu().numpy()] = True
+    v = soup["verts"]
+    area = np.linalg.norm(np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), axis=1) / 2
+    total = np.bincount(soup["part"], weights=area, minlength=count)
+    shown = np.bincount(soup["part"], weights=area * seen, minlength=count)
+    return shown / np.maximum(total, 1e-30)
+
+
+def score(parts, program, target, cfg, gates="fast", visibility=False):
     """Soft terms of a candidate against a Target.
 
     gates: "none" | "fast" (check without hidden and self-intersection, for the inner loop) |
+    "search" (fast + self-intersection, which is cached per part content: the M1.5 inner loop) |
     "full" (every hard gate, for elites and the final result).
     Returns per-term values, raw (weighted sum over present terms), total (0 if a gate fails) and
     fitness (raw, or raw - 1 if a gate fails, so failures still rank below every passing candidate).
+    visibility=True adds "visible": per-part seen area share (part_visibility), in `parts` order.
     """
     if not parts:
         return _empty([Failure("no_parts", None)])
     failures = []
     if gates != "none":
         full = gates == "full"
-        failures = check(parts, program, cfg, hidden=full, intersect=full)
+        failures = check(parts, program, cfg, hidden=full, intersect=full or gates == "search")
     j, sj, ej = cfg["judge"], cfg["judge"]["shape"], cfg["judge"]["economy"]
     soup = triangle_soup(parts)
     ch = target._render(soup, program)
@@ -165,7 +182,8 @@ def score(parts, program, target, cfg, gates="fast"):
     present = {k: v for k, v in terms.items() if v is not None}
     weights = {k: j["weights"][k] for k in present}
     raw = sum(weights[k] * present[k] for k in present) / sum(weights.values())
-    return {"shape": shape, "iou_orbit": iou, "iou_tb": iou_tb, "depth": depth, "normal": normal,
+    visible = part_visibility(ch, soup, len(parts)) if visibility else None
+    return {"visible": visible, "shape": shape, "iou_orbit": iou, "iou_tb": iou_tb, "depth": depth, "normal": normal,
             "pull": pull, "economy": terms["economy"], "craft": terms["craft"],
             "symmetry": symmetry, "game_iou": game_iou, "bevel": None, "grid": None,
             "palette": terms["palette"], "semantic": None, "taste": None, "raw": raw,

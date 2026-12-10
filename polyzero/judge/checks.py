@@ -375,6 +375,14 @@ def _inverse(place):
     return out
 
 
+def _intersects(profile, mesh, tol):
+    """Self-intersection is unchanged by a rigid move or reflection: cached in the profile."""
+    key = ("intersects", tol)
+    if key not in profile:
+        profile[key] = self_intersects(mesh, tol)
+    return profile[key]
+
+
 def _touching(a, b, soups, keys, places, inverses, weld):
     """Touch is unchanged by moving both parts together, so the key is (content a, content b,
     b's placement relative to a). Plain builds have no place: keys are world digests, place = I."""
@@ -388,6 +396,30 @@ def _touching(a, b, soups, keys, places, inverses, weld):
             _TOUCHES.clear()
         _TOUCHES[key] = cached
     return cached
+
+
+def _groups(soups, keys, places, inverses, weld):
+    """Connected components of parts linked by touching surfaces: [[part index]], in index order
+    (the first component found first, so ties for the largest resolve the same way every time)."""
+    group = list(range(len(soups)))
+    for i in range(len(soups)):
+        for j in range(i + 1, len(soups)):
+            if _find(group, i) != _find(group, j) and _touching(i, j, soups, keys, places, inverses, weld):
+                group[_find(group, j)] = _find(group, i)
+    out = {}
+    for i in range(len(soups)):
+        out.setdefault(_find(group, i), []).append(i)
+    return list(out.values())
+
+
+def components(parts, cfg):
+    """The floating gate's connected components, [[part index]] (shared with search.contact)."""
+    weld = cfg["weld_distance_m"]
+    keys = [_key(part.mesh) if part.key is None else part.key for part in parts]
+    places = [part.place for part in parts]
+    soups = [part.mesh.verts[_profile(part.mesh, weld, cfg, key)["index"]]
+             for part, key in zip(parts, keys)]
+    return _groups(soups, keys, places, [_inverse(p) for p in places], weld)
 
 
 def check(parts, program, cfg, hidden=True, intersect=True) -> list:
@@ -435,20 +467,16 @@ def check(parts, program, cfg, hidden=True, intersect=True) -> list:
             fail("sliver", part.name)
         if profile["volume"] <= feature ** 3:
             fail("inverted_shell", part.name)
-        if intersect and self_intersects(mesh, cfg["intersect_tol_m"]):
+        if intersect and _intersects(profile, mesh, cfg["intersect_tol_m"]):
             fail("self_intersection", part.name)
 
     # floating: every part must connect to the rest through touching surfaces
-    group = list(range(len(parts)))
-    for i in range(len(parts)):
-        for j in range(i + 1, len(parts)):
-            if _find(group, i) != _find(group, j) and _touching(i, j, soups, keys, places, inverses, weld):
-                group[_find(group, j)] = _find(group, i)
-    main = max(range(len(parts)), key=lambda i: sum(_find(group, k) == _find(group, i)
-                                                    for k in range(len(parts))))
-    for i, part in enumerate(parts):
-        if _find(group, i) != _find(group, main):
-            fail("floating_part", part.name)
+    groups = _groups(soups, keys, places, inverses, weld)
+    main = max(groups, key=len)
+    for group in groups:
+        if group is not main:
+            for i in group:
+                fail("floating_part", parts[i].name)
 
     if hidden and parts:  # D27; the search's inner loop passes hidden=False and runs this on elites
         from .hidden import hidden_failures

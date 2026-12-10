@@ -13,6 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from .. import ir
+from ..ir.schema import IRError
+from ..kernel import KernelError, build
 
 
 @dataclass
@@ -53,8 +55,8 @@ def extract(program, cfg, diagonal):
     rc = cfg["refine"]
     units, bounds = rc["units"], rc["bounds"]
     normal = ir.canonical(program, cfg)
-    t_unit = units["translate_rel"] * diagonal
-    t_bound = bounds["translate_rel"] * diagonal / t_unit
+    part_unit = _part_units(program, cfg, diagonal)
+    t_range = bounds["translate_rel"] * diagonal  # bounds stay start +- 0.5 D for every part
     log_unit = math.log(units["log"])
     log_bound = math.log(bounds["log_factor"]) / log_unit
     taper_max = cfg["limits"]["taper_factor_max"]
@@ -62,6 +64,8 @@ def extract(program, cfg, diagonal):
     for part in normal["parts"]:
         ops = _ops(part)
         name = part["name"]
+        t_unit = part_unit.get(name, units["translate_rel"] * diagonal)
+        t_bound = t_range / t_unit
         xforms = [i for i, (kind, _) in enumerate(ops) if kind == "xform"]
         pose = None
         if xforms:
@@ -109,6 +113,24 @@ def extract(program, cfg, diagonal):
                                     (math.log(low / (1 - low)) - z0) / units["logit"],
                                     (math.log(high / (1 - high)) - z0) / units["logit"], "shape"))
     return normal, params
+
+
+def _part_units(program, cfg, diagonal):
+    """Translate unit per part (D31): clip(translate_part_rel x part bbox diagonal,
+    0.1 x translate_rel x D, translate_rel x D), so a small part on a big model moves in steps of
+    its own size. {} if the program does not build (every part then uses translate_rel x D)."""
+    units = cfg["refine"]["units"]
+    high = units["translate_rel"] * diagonal
+    try:
+        parts = build(program, cfg)
+    except (KernelError, IRError):
+        return {}
+    out = {}
+    for p in parts:
+        if "." not in p.name:  # mirror copies share their original's params
+            size = float(np.linalg.norm(p.mesh.verts.max(axis=0) - p.mesh.verts.min(axis=0)))
+            out[p.name] = float(np.clip(units["translate_part_rel"] * size, 0.1 * high, high))
+    return out
 
 
 def bounds_of(params):

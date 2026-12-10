@@ -120,13 +120,21 @@ def measure(parts, cfg, dev=None):
     shell = shells(soup, weld)
     seen = visible(soup, views_for(soup, cfg), h["res"], cfg, dev)
     bad = np.zeros(n)
-    for t in np.nonzero(~seen)[0]:
-        points = BARY @ tri[t]
-        other = shell != shell[t]
+    unseen = np.nonzero(~seen)[0]
+    for s in np.unique(shell[unseen]):  # vectorised per shell (same result as per triangle)
+        mine = unseen[shell[unseen] == s]
+        points = np.einsum("bk,tkj->tbj", BARY, tri[mine]).reshape(-1, 3)
         near = np.zeros(len(points), bool)
-        if other.any():
-            near = _distance(points, tri[other]) <= weld
-        bad[t] = (~near).mean()
+        other = tri[shell != s]
+        if len(other):  # only triangles that can come within weld of these points
+            low, high = points.min(0) - weld, points.max(0) + weld
+            keep = (other.min(1) <= high).all(1) & (other.max(1) >= low).all(1)
+            other = other[keep]
+        if len(other):
+            step = max(1, int(h["chunk_pairs"] // len(other)))
+            for i in range(0, len(points), step):
+                near[i:i + step] = _distance(points[i:i + step], other) <= weld
+        bad[mine] = (~near).reshape(len(mine), len(BARY)).mean(1)
     weight = area * bad
     worst, worst_part = 0.0, None
     for s in np.unique(shell):
@@ -140,16 +148,22 @@ def measure(parts, cfg, dev=None):
         kinds = np.unique(shell[mine])
         if len(kinds) < 2:
             continue
-        covered = 0.0
-        for t in mine:
-            points = BARY @ tri[t]
-            hit = np.zeros(len(points), bool)
-            for s in kinds:
-                if s == shell[t]:
-                    continue
-                other = tri[shell == s]
-                hit |= (_winding(points, other) > 0.5) & (_distance(points, other) > weld)
-            covered += area[t] * hit.mean()
+        hit = np.zeros((len(mine), len(BARY)), bool)
+        for s in kinds:  # vectorised per (shell, other shell) pair (same result as per triangle)
+            rows = np.nonzero(shell[mine] != s)[0]
+            other = tri[shell == s]
+            o_low, o_high = other.reshape(-1, 3).min(0) - weld, other.reshape(-1, 3).max(0) + weld
+            points = np.einsum("bk,tkj->tbj", BARY, tri[mine[rows]]).reshape(-1, 3)
+            # a point outside the other shell's box has winding 0 there: it cannot count
+            box = ((points >= o_low) & (points <= o_high)).all(1)
+            inside = np.zeros(len(points), bool)
+            pick = np.nonzero(box)[0]
+            step = max(1, int(h["chunk_pairs"] // len(other)))
+            for i in range(0, len(pick), step):
+                q = points[pick[i:i + step]]
+                inside[pick[i:i + step]] = (_winding(q, other) > 0.5) & (_distance(q, other) > weld)
+            hit[rows] |= inside.reshape(len(rows), len(BARY))
+        covered = float((area[mine] * hit.mean(1)).sum())
         share = covered / max(area[mine].sum(), 1e-30)
         if share > over:
             over, over_part = share, part.name

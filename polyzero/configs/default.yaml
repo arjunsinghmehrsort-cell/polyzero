@@ -95,6 +95,7 @@ hidden:
   subpixel_area_px2: 1.0           # a triangle smaller than this in a view counts as seen if its centroid is not occluded
   depth_eps_px: 2                  # depth-test tolerance, in pixels of the view
   max_same_part_overlap: 0.01      # shells of one part inside each other (the D23 coplanar gap)
+  chunk_pairs: 2000000             # speed only: point x triangle pairs per distance batch (memory cap)
 
 # M1.4 Judge v0 soft terms (D28)
 judge:
@@ -115,20 +116,27 @@ judge:
 
 # M1.5 CMA-ES refinement (D29; advisor plan in IMPLEMENTATION.md §7)
 refine:
-  units: {translate_rel: 0.05, rot_deg: 15.0, log: 1.25, logit: 0.5}  # one search unit: 0.05 x target diagonal, 15 deg, x1.25, 0.5 logit
+  units: {translate_rel: 0.05, translate_part_rel: 0.25, rot_deg: 15.0, log: 1.25, logit: 0.5}  # translate unit per part = clip(0.25 x part diagonal, 0.005 D, 0.05 D) (D31); 15 deg, x1.25, 0.5 logit
   bounds: {translate_rel: 0.5, log_factor: 4.0, loopcut: [0.02, 0.98]}  # start +- 0.5 D; sizes start x [1/4, 4]
-  sigma0: 0.5
+  sigma0: 0.5                       # stage A (joint pose CMA-ES)
+  max_seconds: {tiny: 120, small: 240, medium: 300, large: 300, huge: 300}  # search time cap by budget tier (D31); the final phase comes after
+  fail_step: 0.25                   # search fitness: raw - (1 + fail_step x #hard failures) when a non-contact gate fails
+  gap_weight: 5.0                   # search fitness: - gap_weight x (MST gap over floating components + ground gap) / D
+  vis_floor: 0.1                    # search fitness: - max(0, min(vis_floor, start visibility) - visibility) per part
+  vis_weight: 0.1                   # ... times this: a gentle slope (the target itself has parts under the floor)
+  snap_overshoot_m: 0.0005          # snap moves by the closest-point vector + this, along it
+  hidden_check_iou: 0.01            # full-gate checkpoint whenever the best IoU rose this much since the last one
+  compass: {step0: 1.0, step_max: 2.0, step_min: 0.05, restart_step: 0.5, restart_min_gain: 1.0e-4}  # stage P, steps in units
+  watch: {weight: 1.0, frac: 0.9}   # lazy constraint on a part caught hidden: - weight x max(0, floor - vis) / floor, floor = frac x its vis at the restored point
+  repair: {steps: [0.25, 0.5, 1.0, 2.0], max_full: 6}  # hidden-part repair: pose moves (units) of the part + box-overlapping parts; full-check the best max_full; one try per part
+  gradient: {rounds: 3, min_gain: 1.0e-4, iters: 60, lr: 0.05, lr_floor: 0.1, betas: [0.9, 0.999], fd_step: 0.02, eval_every: 10, pixels: 1500}  # G stage: Adam on the silhouette chamfer (units); lr cosine to lr_floor x lr; target pixels sampled per view
   pose_evals: 600
-  block_evals: 150
-  polish_evals: 300
-  polish_sigma: 0.2
-  ipop_restarts: 2
   tolx: 0.02
   tolfun: 1.0e-4
-  max_seconds: 120
   elites: 8
   snap_max_iou_drop: 0.005
   enum_evals: 100
   build_error_fitness: 3.0          # objective value for a program that does not build (worse than any gate failure)
-  test_noise: {sigma: 1.0, clip: 2.0, start_iou: [0.40, 0.88], tries: 20}
+  snap_rounds: 6                    # snap step: at most this many contact/ground moves per candidate
+  test_noise: {sigma: 1.0, clip: 2.0, start_iou: [0.40, 0.88], tries: 40, shrink: 0.7, grow: 1.3}  # bench only: sigma x shrink below the window, x grow above; the start must pass every gate but contact (D31)
 
