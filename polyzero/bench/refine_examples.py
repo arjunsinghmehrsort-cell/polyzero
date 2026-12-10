@@ -21,6 +21,7 @@ from ..ir.schema import IRError
 from ..judge.checks import check
 from ..judge.soft import Target, score
 from ..kernel import KernelError, build
+from ..search import discrete as E
 from ..search import params as P
 from ..search.refine import SOFT, refine
 
@@ -59,27 +60,98 @@ def run(name, seed, cfg):
     return result, start_iou, sigma, ok
 
 
+def discrete_run(name, seed, cfg):
+    """--discrete (report only, D36): the exact example with ONE discrete field moved (count +-2
+    or one allowed segments step, picked by the seed), then stage E alone. -> (field, old, moved,
+    result value, report)."""
+    program = ir.load(ROOT / "examples" / f"{name}.yaml")
+    target = Target(build(program, cfg), program, cfg)
+    normal = ir.canonical(program, cfg)
+    fields = E.fields(normal)
+    if not fields:
+        return None
+    rng = np.random.default_rng(seed)
+    field = fields[int(rng.integers(len(fields)))]
+    old = E.value_of(normal, field)
+    if field[3] == "count":
+        options = [v for v in (old - 2, old + 2) if cfg["limits"]["array_count"][0] <= v]
+    else:
+        options = E.neighbours(field, old, cfg)
+    moved = options[int(rng.integers(len(options)))]
+    start = ir.from_dict(E.with_value(normal, field, moved))
+    out, _, report = E.enumerate_program(start, target, cfg, seed)
+    return field, old, moved, E.value_of(out, field), report
+
+
+def environment():
+    import platform
+    import sys
+    try:
+        import torch
+        t = f"torch {torch.__version__} threads {torch.get_num_threads()} cuda {torch.cuda.is_available()}"
+    except ImportError:
+        t = "no torch"
+    return f"# python {sys.version.split()[0]}  {t}  {platform.platform()}"
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("names", nargs="*")
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
+    ap.add_argument("--threads", type=int, help="torch.set_num_threads (also set OMP_NUM_THREADS)")
+    ap.add_argument("--discrete", action="store_true", help="stage E recovery report (D36)")
     args = ap.parse_args(argv)
+    if args.threads:
+        import torch
+        torch.set_num_threads(args.threads)
+    print(environment(), flush=True)
     cfg = load_config()
     names = args.names or sorted(p.stem for p in (ROOT / "examples").glob("*.yaml"))
-    rows, began = [], time.perf_counter()
+    if args.discrete:
+        return discrete_main(names, args.seeds, cfg)
+    rows, began, e_accepts, e_late = [], time.perf_counter(), 0, 0
     for name in names:
         for seed in args.seeds:
             result, start_iou, sigma, ok = run(name, seed, cfg)
             rows.append(ok)
+            e_accepts += len(result.enum_accepts or [])
+            e_late += bool((result.enum_report or {}).get("out_of_time"))
             stages = " ".join(f"{s[0].split()[0]}:{s[1]}/{s[2]:.3f}/{s[3]:.0f}s"
                               + (f"/{1000 * s[3] / s[1]:.0f}ms" if s[1] else "") for s in result.stages)
             print(f"{name:12s} seed {seed}  noise {sigma:.2f}  start {start_iou:.3f} -> {result.iou:.3f}  "
                   f"gates {'ok' if result.passed else 'FAIL'}{' FLAGGED' if result.flagged else ''}  "
                   f"feasible {result.feasible:.0%} repaired {result.repaired} repairs {result.repairs} rollbacks {result.rollbacks}  "
-                  f"{result.evals} evals {result.seconds:5.1f} s (final {result.final_seconds:.0f} s)  "
+                  f"{result.evals} evals {result.seconds:5.1f} s (final {result.final_seconds:.0f} s, "
+                  f"repair {result.repair_seconds:.0f} s)  "
+                  f"E {result.pre_enum_iou:.3f}->{result.iou:.3f} accepts {result.enum_accepts or []} "
+                  f"{(result.enum_report or {}).get('gains') or ''} "
+                  f"{result.enum_seconds:.0f} s {(result.enum_report or {}).get('evals', 0)} ev"
+                  f"{' E-OUT-OF-TIME' if (result.enum_report or {}).get('out_of_time') else ''}"
+                  f"{' E-ERROR' if (result.enum_report or {}).get('error') else ''}  "
                   f"[{stages}]  {'PASS' if ok else 'MISS'}", flush=True)
     print(f"{sum(rows)}/{len(rows)} reach IoU >= {PASS_IOU} with full gates "
-          f"({time.perf_counter() - began:.0f} s)")
+          f"({time.perf_counter() - began:.0f} s); stage E: {e_accepts} accepts "
+          f"(every one is false: starts have the target structure), {e_late} out of time")
+    return rows
+
+
+def discrete_main(names, seeds, cfg):
+    rows, began = [], time.perf_counter()
+    for name in names:
+        for seed in seeds:
+            out = discrete_run(name, seed, cfg)
+            if out is None:
+                continue
+            field, old, moved, got, report = out
+            ok = got == old
+            rows.append(ok)
+            print(f"{name:12s} seed {seed}  {field[0]}.{field[3]} {old} -> {moved} -> {got}  "
+                  f"accepts {report['accepts']} tried {report['tried']} skipped {report['skipped']} "
+                  f"polished {report['polished']} controls {report['controls']} evals {report['evals']} gains {report['gains']}"
+                  f"{' OUT OF TIME' if report['out_of_time'] else ''}"
+                  f"{' ERROR ' + report['error'] if report.get('error') else ''}  {report['seconds']:.0f} s  "
+                  f"{'RECOVERED' if ok else 'NOT RECOVERED'}", flush=True)
+    print(f"{sum(rows)}/{len(rows)} recovered ({time.perf_counter() - began:.0f} s)")
     return rows
 
 

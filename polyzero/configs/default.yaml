@@ -135,7 +135,17 @@ refine:
   tolfun: 1.0e-4
   elites: 8
   snap_max_iou_drop: 0.005
-  enum_evals: 100
+  enum:                             # stage E, discrete enumeration after the final rule (D36)
+    segments: [3, 4, 5, 6, 8, 10, 12, 16]  # allowed prim segments; neighbours = nearest below / above (must lie in limits.segments)
+    count_radius: 2                 # array count neighbours: +-1 .. +-2 (radial 11 can score below 10 against a 12 target)
+    evals: 40                       # warm CMA-ES polish per neighbour (changed part's params + parent/children pose); D36 fix: 100 -> 40
+    max_polish: 6                   # polishes per pass, in order of unpolished fitness gain (the eval count sets the cost; the clock is a safety net)
+    polish_sigma: 0.2
+    min_gain: 1.0e-4                # polish only a neighbour whose UNPOLISHED gain is above this; accept: gain above this over the incumbent AND over a control polish of it ...
+    iou_tol: 0.0                    # ... and IoU must not drop (0.002 let a 0.00014-gain, -0.0004-IoU false accept through, well s1; true small recoveries had IoU change >= 0)
+    screen_iou: 0.05                # skip the polish when the unpolished IoU drops more than this (or a hard gate fails, or it does not gain)
+    passes: 3                       # first accept wins a pass, then all neighbours are re-scored: at most passes-1 accepts plus a confirming pass
+    max_seconds: {tiny: 30, small: 60, medium: 90, large: 90, huge: 90}  # own cap, after the search cap and the final phase
   build_error_fitness: 3.0          # objective value for a program that does not build (worse than any gate failure)
   snap_rounds: 6                    # snap step: at most this many contact/ground moves per candidate
   test_noise: {sigma: 1.0, clip: 2.0, start_iou: [0.40, 0.88], tries: 40, shrink: 0.7, grow: 1.3}  # bench only: sigma x shrink below the window, x grow above; the start must pass every gate but contact (D31)
