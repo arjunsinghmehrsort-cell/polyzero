@@ -11,8 +11,9 @@ warm CMA-ES polish of the changed part's own params (pose + shape) and its paren
 pose params, at most `enum.max_polish` per pass; the FIRST one accepted becomes the incumbent and
 the next pass re-scores everything (fields interact). Up to `enum.passes` passes while one accepts.
 Accept (D36, refines D28 for discrete moves): every full gate passes, search fitness gains more
-than min_gain over the incumbent AND over a control polish of the incumbent (same params, evals
-and seed, run only when a neighbour gets that far; never adopted), IoU drops by at most iou_tol,
+than min_gain over the incumbent AND over a control polish of the incumbent (same params and
+evals; once per part per pass with the seed of the first neighbour of that part to get that far;
+never adopted), IoU drops by at most iou_tol,
 and IoU stays >= T unless the incumbent was below T. The eval counts set the cost; the clock
 (`enum.max_seconds`) is only a safety net (full_score and snap do not check it: ~1 s overrun).
 The continuous params are never re-extracted: their units depend on part sizes, which a count
@@ -153,7 +154,8 @@ def enumerate_fields(search, x, s):
     [(part, key, old, new)], gains [(over incumbent, over control, IoU change, unpolished gain)]
     per accept, tried (neighbours scored), skipped (screened out), no_gain (unpolished gain <=
     min_gain, not polished), polished,
-    controls (control polishes), evals, out_of_time, seconds."""
+    controls (control polishes), evals, out_of_time, seconds, error (only if a build error
+    stopped it)."""
     from .refine import _OutOfTime
     ec, T = search.rc["enum"], search.target.threshold
     began, evals0 = time.perf_counter(), search.evals
@@ -220,8 +222,8 @@ def enumerate_fields(search, x, s):
             report["gains"].append(gains)
     except _OutOfTime:
         report["out_of_time"] = True
-    except (KernelError, IRError):
-        pass
+    except (KernelError, IRError) as err:  # stage E stops early; the bench shows it
+        report["error"] = f"{type(err).__name__}: {err}"
     search.set_structure(inc_normal)
     report["evals"] = search.evals - evals0
     report["seconds"] = time.perf_counter() - began
