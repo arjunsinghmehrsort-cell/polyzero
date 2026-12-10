@@ -24,6 +24,8 @@ the move that broke it and WATCH the hidden part (lazy constraint: from then on 
 charges it for dropping below watch.frac x its visibility at the restored point).
 Final (D28): the full-passing candidate with the highest IoU among IoU >= T, else the best
 full-passing total, else the start program, flagged.
+Then stage E (search.discrete, D36): discrete enumeration of segments / array counts on the
+chosen result, with its own time cap.
 """
 import time
 from dataclasses import dataclass
@@ -35,6 +37,7 @@ from ..judge.checks import check
 from ..judge.soft import score
 from ..kernel import KernelError, build
 from ..kernel.build import BuildCache
+from . import discrete as E
 from . import params as P
 from .chamfer import Chamfer
 from .cmaes import CMAES
@@ -54,6 +57,7 @@ class Candidate:
     iou: float       # mean orbit IoU (the gate metric) at the Judge resolution
     total: float
     gates_ok: bool   # passes the search gates (fast + self-intersection)
+    hard: int = 0    # number of failing hard (non-contact) search gates
 
 
 @dataclass
@@ -72,6 +76,10 @@ class Result:
     rollbacks: int   # hidden-geometry checkpoints that failed and were rolled back
     final_seconds: float
     repairs: int = 0  # hidden-geometry checkpoints fixed by a repair move (no rollback)
+    repair_seconds: float = 0.0  # time inside repair() (counted in the search cap)
+    pre_enum_iou: float = 0.0    # IoU of the D28 final choice before stage E
+    enum_accepts: list = None    # stage E: [(part, key, old, new)]
+    enum_seconds: float = 0.0
 
 
 class _Search:
@@ -80,7 +88,9 @@ class _Search:
         self.normal, self.params = P.extract(program, cfg, target.diagonal)
         self.low, self.high = P.bounds_of(self.params)
         self.cache = BuildCache(cfg)
+        self.budget = program.budget
         self.seconds = self.rc["max_seconds"][program.budget]
+        self.skey = E.structure_key(self.normal)  # full-gate cache key part (stage E swaps it)
         start = P.to_program(self.normal)
         try:
             build(start, cfg, self.cache)
@@ -88,6 +98,8 @@ class _Search:
             build(start, cfg)  # raises if the start program itself does not build
             self.cache = None  # D30 grid case: only the cached build fails, so do without it
         self.clock = time.perf_counter()
+        self.deadline = self.clock + self.seconds  # stage E sets its own
+        self.repair_seconds = 0.0
         self.evals, self.archive, self.best, self.stages = 0, [], None, []
         self.full = {}        # x bytes -> full-gate score dict (plain build), or None if it fails
         self.vis_start = None  # part name -> visibility of the start program
@@ -99,6 +111,10 @@ class _Search:
         self.last_visible = {}
 
     # -- evaluation -------------------------------------------------------------------------
+    def set_structure(self, normal):
+        """Stage E: score candidates on another discrete structure (same params)."""
+        self.normal, self.skey = normal, E.structure_key(normal)
+
     def program(self, x):
         return P.to_program(P.write_back(self.normal, self.params, x, self.cfg))
 
@@ -128,12 +144,12 @@ class _Search:
         fit -= rc["watch"]["weight"] * sum(max(0.0, floor - visible.get(n, 0.0)) / floor
                                            for n, floor in self.watch.items())
         self.last_visible = visible
-        return Candidate(x, fit, s["iou_orbit"], s["total"], not failures)
+        return Candidate(x, fit, s["iou_orbit"], s["total"], not failures, len(hard))
 
     def full_score(self, c):
         """Full-gate score of a candidate on a plain build(), or None if any gate fails (cached).
         The cheap gates run first, so the hidden-geometry renders only run on likely passes."""
-        key = c.x.tobytes()
+        key = (self.skey, c.x.tobytes())
         if key not in self.full:
             out = None
             try:
@@ -154,7 +170,7 @@ class _Search:
             self.trail.append((c, self.move))
 
     def objective(self, x):
-        if time.perf_counter() - self.clock > self.seconds:
+        if time.perf_counter() > self.deadline:
             raise _OutOfTime
         self.evals += 1
         c = self.candidate(x)
@@ -178,7 +194,9 @@ class _Search:
         hidden = [f.part for f in check(build(prog, self.cfg), prog, self.cfg)
                   if f.code == "hidden_part" and f.part]
         fresh = [h for h in hidden if h not in self.unrepairable]
+        began = time.perf_counter()
         fixed = self.repair(self.best, fresh) if fresh else None
+        self.repair_seconds += time.perf_counter() - began
         if fresh and fixed is None:
             self.unrepairable.update(fresh)  # watched from now on; repair costs seconds per try
         if fixed is not None:
@@ -342,7 +360,7 @@ class _Search:
         m, v = np.zeros(n), np.zeros(n)
         (b1, b2), last = g["betas"], None
         for it in range(g["iters"]):
-            if time.perf_counter() - self.clock > self.seconds:
+            if time.perf_counter() > self.deadline:
                 raise _OutOfTime
             try:
                 tri = self._triangles(x)
@@ -540,8 +558,13 @@ def refine(program, target, cfg, seed=0):
     search.run()
     began = time.perf_counter()
     x, s, flagged = search.final()
+    final_seconds = time.perf_counter() - began
     feasible = float(np.mean([c.gates_ok for c in search.archive]))
+    pre_iou, report = s["iou_orbit"], {"accepts": [], "seconds": 0.0}
+    if not flagged:
+        x, s, report = E.enumerate_fields(search, x, s)
     return Result(P.write_back(search.normal, search.params, x, cfg), s["iou_orbit"], s["total"],
                   not s["failures"], flagged, search.archive[0].iou, search.evals,
                   time.perf_counter() - search.clock, search.stages, feasible, search.repaired,
-                  search.rollbacks, time.perf_counter() - began, search.repairs)
+                  search.rollbacks, final_seconds, search.repairs, search.repair_seconds,
+                  pre_iou, report["accepts"], report["seconds"])
