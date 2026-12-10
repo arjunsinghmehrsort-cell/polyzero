@@ -53,22 +53,40 @@ def stage_e(prog, cfg=CFG, seed=0):
     return E.enumerate_program(prog, target, cfg, seed)
 
 
+def within_budget(report, cfg=CFG):
+    """The eval counts, not the clock, must end stage E (a pass by luck of timing fails here)."""
+    ec = cfg["refine"]["enum"]
+    assert report["out_of_time"] is False, report
+    assert report["polished"] <= ec["max_polish"] * ec["passes"], report
+
+
+def test_polish_order_is_best_gain_first_with_deterministic_ties():
+    a, b = ("wall", 0, "prim", "segments"), ("stones", 3, "array", "count")
+    rows = [(-0.01, a, 16), (0.02, b, 11), (0.02, a, 8), (0.02, b, 9), (-0.0, a, 12)]
+    order = [(r[1][0], r[2]) for r in E._rank(rows)]
+    assert order == [("stones", 9), ("stones", 11), ("wall", 8), ("wall", 12), ("wall", 16)]
+    assert E._rank(list(reversed(rows))) == E._rank(rows)
+
+
 def test_the_exact_target_comes_back_unchanged():
     normal, s, report = stage_e(well())
     assert report["accepts"] == [], report
     assert normal == normal_of(well())
+    within_budget(report)
 
 
 def test_well_stone_count_returns_to_12():
     prog, field = changed(well(), "stones", "array", "count", 10)
     normal, s, report = stage_e(prog)
     assert E.value_of(normal, field) == 12, report
+    within_budget(report)
 
 
 def test_well_wall_segments_return_to_12():
     prog, field = changed(well(), "wall", "prim", "segments", 10)
     normal, s, report = stage_e(prog)
     assert E.value_of(normal, field) == 12, report
+    within_budget(report)
 
 
 def test_same_seed_gives_the_same_program():

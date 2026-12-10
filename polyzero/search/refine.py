@@ -80,6 +80,7 @@ class Result:
     pre_enum_iou: float = 0.0    # IoU of the D28 final choice before stage E
     enum_accepts: list = None    # stage E: [(part, key, old, new)]
     enum_seconds: float = 0.0
+    enum_report: dict = None     # stage E report (polished, controls, evals, out_of_time, ...)
 
 
 class _Search:
@@ -567,4 +568,4 @@ def refine(program, target, cfg, seed=0):
                   not s["failures"], flagged, search.archive[0].iou, search.evals,
                   time.perf_counter() - search.clock, search.stages, feasible, search.repaired,
                   search.rollbacks, final_seconds, search.repairs, search.repair_seconds,
-                  pre_iou, report["accepts"], report["seconds"])
+                  pre_iou, report["accepts"], report["seconds"], report)

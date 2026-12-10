@@ -109,11 +109,13 @@ def main(argv=None):
     names = args.names or sorted(p.stem for p in (ROOT / "examples").glob("*.yaml"))
     if args.discrete:
         return discrete_main(names, args.seeds, cfg)
-    rows, began = [], time.perf_counter()
+    rows, began, e_accepts, e_late = [], time.perf_counter(), 0, 0
     for name in names:
         for seed in args.seeds:
             result, start_iou, sigma, ok = run(name, seed, cfg)
             rows.append(ok)
+            e_accepts += len(result.enum_accepts or [])
+            e_late += bool((result.enum_report or {}).get("out_of_time"))
             stages = " ".join(f"{s[0].split()[0]}:{s[1]}/{s[2]:.3f}/{s[3]:.0f}s"
                               + (f"/{1000 * s[3] / s[1]:.0f}ms" if s[1] else "") for s in result.stages)
             print(f"{name:12s} seed {seed}  noise {sigma:.2f}  start {start_iou:.3f} -> {result.iou:.3f}  "
@@ -122,10 +124,12 @@ def main(argv=None):
                   f"{result.evals} evals {result.seconds:5.1f} s (final {result.final_seconds:.0f} s, "
                   f"repair {result.repair_seconds:.0f} s)  "
                   f"E {result.pre_enum_iou:.3f}->{result.iou:.3f} accepts {result.enum_accepts or []} "
-                  f"{result.enum_seconds:.0f} s  "
+                  f"{result.enum_seconds:.0f} s {(result.enum_report or {}).get('evals', 0)} ev"
+                  f"{' E-OUT-OF-TIME' if (result.enum_report or {}).get('out_of_time') else ''}  "
                   f"[{stages}]  {'PASS' if ok else 'MISS'}", flush=True)
     print(f"{sum(rows)}/{len(rows)} reach IoU >= {PASS_IOU} with full gates "
-          f"({time.perf_counter() - began:.0f} s)")
+          f"({time.perf_counter() - began:.0f} s); stage E: {e_accepts} accepts "
+          f"(every one is false: starts have the target structure), {e_late} out of time")
     return rows
 
 
@@ -140,7 +144,8 @@ def discrete_main(names, seeds, cfg):
             ok = got == old
             rows.append(ok)
             print(f"{name:12s} seed {seed}  {field[0]}.{field[3]} {old} -> {moved} -> {got}  "
-                  f"accepts {report['accepts']} tried {report['tried']} skipped {report['skipped']}"
+                  f"accepts {report['accepts']} tried {report['tried']} skipped {report['skipped']} "
+                  f"polished {report['polished']} controls {report['controls']} evals {report['evals']}"
                   f"{' OUT OF TIME' if report['out_of_time'] else ''}  {report['seconds']:.0f} s  "
                   f"{'RECOVERED' if ok else 'NOT RECOVERED'}", flush=True)
     print(f"{sum(rows)}/{len(rows)} recovered ({time.perf_counter() - began:.0f} s)")

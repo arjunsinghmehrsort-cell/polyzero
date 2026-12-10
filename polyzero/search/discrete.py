@@ -2,12 +2,17 @@
 
 Runs AFTER the D28 final rule, on the chosen result. The discrete knobs are prim `segments`
 (cyl, cone, uvsphere, torus; never a bevel's `segments`) and array `count` (linear and radial).
-One greedy pass over the fields, largest part first: every neighbour value is scored on the
-incumbent's numbers; the ones that survive the screen get a warm CMA-ES polish of the changed
-part's own params (pose + shape) and its parent's and children's pose params; the best accepted
-neighbour becomes the incumbent. Up to `enum.passes` passes while one accepts.
+Each pass: (1) score phase - every neighbour value of every field is scored once, unpolished, on
+the incumbent's numbers (screened: a hard gate failure or an IoU drop > screen_iou drops it);
+(2) polish phase - the survivors, ranked by unpolished fitness gain (best first, `_rank`), get a
+warm CMA-ES polish of the changed part's own params (pose + shape) and its parent's and children's
+pose params, at most `enum.max_polish` per pass; the FIRST one accepted becomes the incumbent and
+the next pass re-scores everything (fields interact). Up to `enum.passes` passes while one accepts.
 Accept (D36, refines D28 for discrete moves): every full gate passes, search fitness gains more
-than min_gain, IoU drops by at most iou_tol, and IoU stays >= T unless the incumbent was below T.
+than min_gain over the incumbent AND over a control polish of the incumbent (same params, evals
+and seed, run only when a neighbour gets that far; never adopted), IoU drops by at most iou_tol,
+and IoU stays >= T unless the incumbent was below T. The eval counts set the cost; the clock
+(`enum.max_seconds`) is only a safety net (full_score and snap do not check it: ~1 s overrun).
 The continuous params are never re-extracted: their units depend on part sizes, which a count
 change alters, so the incumbent's x keeps its meaning. A uvsphere keeps its stored `rings`.
 """
@@ -18,7 +23,7 @@ import time
 import numpy as np
 
 from ..ir.schema import IRError
-from ..kernel import KernelError, build
+from ..kernel import KernelError
 from . import params as P
 from .cmaes import CMAES
 
@@ -78,16 +83,10 @@ def neighbours(field, value, cfg):
     return ([below[-1]] if below else []) + ([above[0]] if above else [])
 
 
-def _order(fs, parts):
-    """Largest part first (biggest bbox face, mirror copies counted with their original);
-    ties by (part name, op index) so the order is deterministic."""
-    area = {}
-    for p in parts:
-        ext = p.mesh.verts.max(axis=0) - p.mesh.verts.min(axis=0)
-        face = max(ext[0] * ext[1], ext[0] * ext[2], ext[1] * ext[2])
-        name = p.name.partition(".")[0]
-        area[name] = area.get(name, 0.0) + float(face)
-    return sorted(fs, key=lambda f: (-area.get(f[0], 0.0), f[0], f[1]))
+def _rank(scored):
+    """Polish order: rows (gain, field, new, ...) sorted best unpolished gain first; ties by
+    (part name, op index, new value) so the order is deterministic."""
+    return sorted(scored, key=lambda r: (-r[0], r[1][0], r[1][1], r[2]))
 
 
 def _polish_index(search, name):
@@ -148,23 +147,24 @@ def _polish(search, field, start, k):
 
 def enumerate_fields(search, x, s):
     """Stage E on the final result (x, its full-gate score s). Swaps search.normal for each trial
-    and leaves it on the accepted structure. -> (x, s, report)."""
+    and leaves it on the accepted structure. -> (x, s, report). Report: accepts
+    [(part, key, old, new)], tried (neighbours scored), skipped (screened out), polished,
+    controls (control polishes), evals, out_of_time, seconds."""
     from .refine import _OutOfTime
     ec, T = search.rc["enum"], search.target.threshold
-    began = time.perf_counter()
+    began, evals0 = time.perf_counter(), search.evals
     search.deadline = began + ec["max_seconds"][search.budget]
-    report = {"accepts": [], "tried": 0, "skipped": 0, "out_of_time": False, "seconds": 0.0}
+    report = {"accepts": [], "tried": 0, "skipped": 0, "polished": 0, "controls": 0,
+              "evals": 0, "out_of_time": False, "seconds": 0.0}
     inc_normal, k = search.normal, 0
     inc = search.candidate(x)  # re-scored: watch terms may have been added after it was stored
     if inc is None:
         return x, s, report
     try:
         for _ in range(ec["passes"]):
-            accepted = False
-            parts = build(search.program(inc.x), search.cfg, search.cache)
-            for field in _order(fields(inc_normal), parts):
+            scored = []  # score phase: (gain, field, new, unpolished candidate, trial, old)
+            for field in fields(inc_normal):
                 old = value_of(inc_normal, field)
-                pick = None
                 for new in neighbours(field, old, search.cfg):
                     trial = with_value(inc_normal, field, new)
                     try:
@@ -177,28 +177,42 @@ def enumerate_fields(search, x, s):
                     if c is None or c.hard or c.iou < inc.iou - ec["screen_iou"]:
                         report["skipped"] += 1
                         continue
-                    k += 1
-                    c = search.snap(_polish(search, field, c, k))
-                    full = search.full_score(c)
-                    if (full is None or c.fitness <= inc.fitness + ec["min_gain"]
-                            or full["iou_orbit"] < s["iou_orbit"] - ec["iou_tol"]
-                            or (full["iou_orbit"] < T <= s["iou_orbit"])):
-                        continue
-                    if pick is None or c.fitness > pick[1].fitness:
-                        pick = (trial, c, full, new)
+                    scored.append((c.fitness - inc.fitness, field, new, c, trial, old))
+            search.set_structure(inc_normal)
+            pick, controls = None, {}
+            for _gain, field, new, c, trial, old in _rank(scored)[:ec["max_polish"]]:
+                k += 1
+                report["polished"] += 1
+                search.set_structure(trial)
+                c = search.snap(_polish(search, field, c, k))
                 search.set_structure(inc_normal)
-                if pick is not None:
-                    inc_normal, inc, s, new = pick
-                    search.set_structure(inc_normal)
-                    report["accepts"].append((field[0], field[3], old, new))
-                    accepted = True
-            if not accepted:
+                # the accept tests, cheapest first (full gates cost ~7 s on a CPU, D29)
+                if c.fitness <= inc.fitness + ec["min_gain"]:
+                    continue
+                if field[0] not in controls:  # is the gain the new value, or just the polish?
+                    report["controls"] += 1
+                    controls[field[0]] = search.snap(_polish(search, field, inc, k))
+                if c.fitness <= controls[field[0]].fitness + ec["min_gain"]:
+                    continue
+                search.set_structure(trial)
+                full = search.full_score(c)
+                search.set_structure(inc_normal)
+                if (full is None or full["iou_orbit"] < s["iou_orbit"] - ec["iou_tol"]
+                        or (full["iou_orbit"] < T <= s["iou_orbit"])):
+                    continue
+                pick = (trial, c, full, field, old, new)
                 break
+            if pick is None:
+                break
+            inc_normal, inc, s, field, old, new = pick
+            search.set_structure(inc_normal)
+            report["accepts"].append((field[0], field[3], old, new))
     except _OutOfTime:
         report["out_of_time"] = True
     except (KernelError, IRError):
         pass
     search.set_structure(inc_normal)
+    report["evals"] = search.evals - evals0
     report["seconds"] = time.perf_counter() - began
     return inc.x, s, report
 
