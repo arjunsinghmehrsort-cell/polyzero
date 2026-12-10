@@ -8,6 +8,8 @@ Full design doc: https://claude.ai/artifact/ENcKRehCa5bUKSQ8quniTt — the essen
 
 PolyZero plans modelling moves, sees each result, and learns from every build.
 
+> **v2 proposal (D34, Arjun to review):** `docs/ARCHITECTURE_V2.md` refines this summary: PolyBrain with cached part tokens (Nano sized by an M2 spike), cleaned hindsight + expert iteration, rig-by-construction characters as Track C after M3, Judge ≤ 10 ms/eval on 4 cores before v0.1. Where they differ, v2 applies from M2 once Arjun approves.
+
 1. **Target encoder** — frozen SigLIP-class image–text encoder; prompt and image share one embedding.
 2. **Library** — learned macros (repeated op sequences, MDL-selected, DreamCoder-style) + exemplars (solved objects, retrieval warm-start).
 3. **Brain** (~50–150M params) — canvas CNN over renders + graph network over part tree + compact fusion core; heads: policy (op type, part/selector, param bins), continuous residual, value (final Judge score), stop.
@@ -193,6 +195,8 @@ Output stays an **untextured low-poly model with flat per-part colours** (palett
 - **M4** (library learning): no change (works on programs).
 - **M5** (taste critic, PolyBench, public v0.1): PolyBench has text, 1-, 2-, 4- and 6-view prompts; v0.1 ships the view-count selector.
 - **M6** (texture stage design): textures may be projected from the user's views; flat colours remain the default.
+
+**v2 milestone shape (D34):** M2 adds flywheel logging, the Nano latency spike and the character spec on paper; M3 stays props-only; Track C (characters: kernel ops → search-only kill gate → deformation/clips → creatures → faces) starts after the M3 pass; Rust kernel + Judge ≤ 10 ms before M5.
 
 M2 procedural generators (3 categories) + imitation policy · M3 MCTS + self-play on props (+100 Elo gate) · M4 Library learning (−20% program length) · M5 taste critic, PolyBench, Elo server, public v0.1 · M6 Rust kernel, more categories, organic ops, Imagine step, texture stage design.
 
