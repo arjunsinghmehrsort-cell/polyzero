@@ -18,6 +18,7 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 1. **Discrete enumeration** (IMPLEMENTATION.md §7 M1.5 plan steps 5 and 8: segments / array count ±1, test: well `stones` count 12→10 returns to 12). Build it, or ask Arjun whether to move it to M1.6 (D31 open item). Then tick M1.5 with an advisor check.
 2. **Before M1.7 (advisor carry-overs):** run the refine CPU-only (hide CUDA) on watchtower, well, barrel seed 0 and report IoU (D29; the time caps decide most runs, CPU is 2–3× slower); count `repair()` and `final()` inside the time cap (watchtower final phase 33 s vs < 30 s target).
 3. Then **M1.6** greedy part addition, then **M1.7** D11 gate on the 45 targets.
+4. **Colab** (Arjun's free T4 / CPU): `notebooks/colab_polyzero.ipynb` (open from GitHub in Colab, set MODE, run all). Good for the CPU-only (weak PC) check and for runs while this PC is busy; not faster than this PC for M1 work (2 vCPUs vs 16 cores). First CPU-only point: sword s0 same result, 100 s vs 49 s on the GPU here.
 
 ## Queue for Arjun (needs him, not Claude)
 1. Look at `docs/previews/*.png` and `out/targets2/*.png` (45 targets); open `.blend` files in Blender when you can.
