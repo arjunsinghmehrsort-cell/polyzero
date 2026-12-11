@@ -74,6 +74,26 @@ def manifest_ok(folder):
     return all(hashlib.sha256((folder / n).read_bytes()).hexdigest() == h for n, h in listed.items())
 
 
+def _flat(d, prefix=""):
+    out = {}
+    for k, v in (d or {}).items():
+        if isinstance(v, dict):
+            out.update(_flat(v, f"{prefix}{k}."))
+        else:
+            out[f"{prefix}{k}"] = v
+    return out
+
+
+def config_changes(tag):
+    """Dotted config keys whose value differs from the config at `tag` (D40: the H1 baseline may differ
+    from the gate code only in features.* and build.s_per_eval_cpu4)."""
+    old = _git("show", f"{tag}:polyzero/configs/default.yaml")
+    if not old:
+        return None
+    a, b = _flat(yaml.safe_load(old)), _flat(yaml.safe_load(CONFIG.read_text(encoding="utf-8")))
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
 def machine():
     """D37: results must state the hardware."""
     cpu = platform.processor()
@@ -92,7 +112,8 @@ def machine():
     return {"env": environment(), "cpu": cpu, "gpu": gpu, "commit": _git("rev-parse", "HEAD"),
             "dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
             "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
-            "changed_since_gate_tag": _git("diff", "--name-only", "m1.7-gate", "--").split()}
+            "code_changed_since_gate_tag": _git("diff", "--name-only", "m1.7-gate", "--", "polyzero").split(),
+            "config_keys_changed_since_gate_tag": config_changes("m1.7-gate")}
 
 
 def _tiers(folder, names, set_name):
