@@ -204,7 +204,7 @@ TOTAL_STAGES=4
 
 cd "$(git rev-parse --show-toplevel)"
 REMOTE_URL=$(git remote get-url origin)
-BRANCH=$(git rev-parse --abbrev-ref HEAD)
+BRANCH="${PUSH_BRANCH:-$(git rev-parse --abbrev-ref HEAD)}"  # the launcher sets PUSH_BRANCH=main
 GH_OWNER=$(printf '%s' "$REMOTE_URL" | sed -E 's#.*github.com[:/]([^/]+)/.*#\1#')
 GH_REPO=$(printf '%s' "$REMOTE_URL" | sed -E 's#.*github.com[:/][^/]+/([^/.]+)(\.git)?$#\1#')
 GH_PUSH_TOKEN=""
@@ -217,10 +217,10 @@ banner "Push PolyZero to GitHub"
 # ── 1. Check what will be pushed (no login needed) ────────────────────────
 stage "Check what will be pushed"
 say "Repo:   $GH_OWNER/$GH_REPO   (branch: $BRANCH)"
-AHEAD=$(git rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null || echo "?")
+AHEAD=$(git rev-list --count "origin/$BRANCH..$BRANCH" 2>/dev/null || echo "?")
 say "Commits not yet on GitHub (as of your last fetch): $AHEAD"
 printf '\n'
-git --no-pager log --oneline "origin/$BRANCH..HEAD" 2>/dev/null | head -20 | sed 's/^/    /' || true
+git --no-pager log --oneline "origin/$BRANCH..$BRANCH" 2>/dev/null | head -20 | sed 's/^/    /' || true
 printf '\n'
 if [[ -n "$(git status --porcelain)" ]]; then
   warn "You have uncommitted changes. They will NOT be pushed (only commits are)."
@@ -287,10 +287,10 @@ export GH_PUSH_TOKEN
 if GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0 git -c credential.helper= push origin "$BRANCH"; then
   printf '\n'
   REMOTE_HEAD=$(GIT_ASKPASS="$ASKPASS" GIT_TERMINAL_PROMPT=0 git -c credential.helper= ls-remote origin "refs/heads/$BRANCH" | cut -f1)
-  if [[ "$REMOTE_HEAD" == "$(git rev-parse HEAD)" ]]; then
-    say "${GREEN}✓ Pushed and verified: GitHub $BRANCH is at $(git rev-parse --short HEAD).${RESET}"
+  if [[ "$REMOTE_HEAD" == "$(git rev-parse "$BRANCH")" ]]; then
+    say "${GREEN}✓ Pushed and verified: GitHub $BRANCH is at $(git rev-parse --short "$BRANCH").${RESET}"
   else
-    warn "Push finished but GitHub's $BRANCH differs from your HEAD. Check the repo page."
+    warn "Push finished but GitHub's $BRANCH differs from your local $BRANCH. Check the repo page."
   fi
 else
   warn "Push failed. Common causes: token not scoped to $GH_REPO, Contents not set to"
