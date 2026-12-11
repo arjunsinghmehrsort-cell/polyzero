@@ -85,6 +85,11 @@ m1:
   reach_fraction: 0.80           # share of tier 1+2 targets whose best program reaches T
   identify_fraction: 0.90        # share identified as the right target
   threshold: 0.85                # RECORDED T (M1.2, 9 Dec): the value the D11 gate uses; bench.m1_targets re-derives it
+  gate_seed: 0                   # M1.7: one blind build per prop, no best-of-seeds (D39)
+  gate_tiers: [1, 2]             # the kill gate counts these tiers; tier 3 reported only (D26)
+  gate_max_seconds: 600          # D11: wall per tier 1+2 prop on the gate machine; over -> FAIL-time, not KILL
+  cpu_check_props: 6             # M1.7: CPU-4 rerun of the N slowest GPU props (reported, must match)
+  sheet_px: 192                  # contact-sheet tile size
 
 # M1.3 hidden-geometry gate (D27)
 hidden:
@@ -166,6 +171,7 @@ judge:
   economy:
     free_ratio: 1.25               # tris / target tris at or below this score 1
     zero_ratio: 2.0                # ... falling linearly to 0 here
+    # reference tris: the target's own count (program targets) or the budget tier's max (blind builds, D39)
   shape_at_T: 0.877                # separates I >= T+0.05 (min shape 0.892) from I <= T-0.05 (max 0.863) on sweeps + 45x45 pairs; not separable at +-0.03 or +-0.04
 
 # M1.5 CMA-ES refinement (D29; advisor plan in IMPLEMENTATION.md §7)

@@ -30,14 +30,32 @@ from .palette import palette
 from .refine import _Search, refine
 
 
+class _BlindScale:
+    """The real Target with its true bbox diagonal replaced by the builder's D (D38(1)): the search
+    units, bounds and gap term must come from the carved hull, not the true mesh."""
+
+    def __init__(self, target, diagonal):
+        self._target, self.diagonal = target, diagonal
+
+    def __getattr__(self, name):
+        return getattr(self._target, name)
+
+
 class SealedJudge:
     """The builder's only path to the real Target (D38(1)). Counts objective evals."""
 
     def __init__(self, target, cfg):
+        if getattr(target, "economy", None) != "tier":  # D39: the true triangle count is not in renders
+            raise ValueError("a blind build needs Target(..., economy='tier')")
         self.__target, self.cfg, self.evals = target, cfg, 0
+        self.__scaled = target  # until scale(D) is called (tests that skip the carve)
+
+    def scale(self, diagonal):
+        """Use the builder's D (from the carved hull box) in the search, refine and polish."""
+        self.__scaled = _BlindScale(self.__target, float(diagonal))
 
     def _search(self, program, seed=0):
-        return _Search(program, self.__target, self.cfg, seed, seconds=1.0e9)
+        return _Search(program, self.__scaled, self.cfg, seed, seconds=1.0e9)
 
     def evaluate(self, program):
         """Search fitness of the program as written (1 eval) -> refine.Candidate or None."""
@@ -56,7 +74,7 @@ class SealedJudge:
             return None
 
     def refine(self, program, seed, **budget):
-        r = refine(program, self.__target, self.cfg, seed, **budget)
+        r = refine(program, self.__scaled, self.cfg, seed, **budget)
         self.evals += r.evals
         return r
 
@@ -86,6 +104,12 @@ class SealedJudge:
                     best = c
             es.tell(zs, values)
         return s.program(best.x), best
+
+
+def hull_diagonal(hull, grid, blind):
+    """The builder's D (D38(1)): diagonal of the carved hull's box (voxel centres +- half a voxel)."""
+    pts = grid.centres(np.flatnonzero(hull))
+    return float(np.linalg.norm(np.ptp(pts, axis=0) + grid.size)) if len(pts) else 2 * blind.half
 
 
 def _plain(v):
@@ -203,6 +227,9 @@ def build_from_target(blind, judge, cfg, seed=0):
     e0 = judge.evals
     grid = C.Grid(blind.centre, blind.half, cfg["carve"]["grid"])
     hull = C.target_hull(blind, grid, cfg)
+    d_blind = hull_diagonal(hull, grid, blind)
+    judge.scale(d_blind)  # D38(1): the builder's D comes from the hull box
+    report["d_blind"] = d_blind
     pal = palette(blind, cfg)
     fits = [f for _, f in pieces(hull, grid, cfg, math.ceil(b["start_cap"] * cap))]
     parts = [{"name": f"p{i}", "color": 0, "ops": part_ops(f, blind, cfg)} for i, f in enumerate(fits)]

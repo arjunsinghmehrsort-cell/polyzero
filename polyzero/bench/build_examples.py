@@ -12,14 +12,20 @@ from ..search.add import SealedJudge, build_from_target
 from .refine_examples import ROOT, environment
 
 
+def blind_build(truth, cfg, seed):
+    """Blind build of a true program from its renders (D38; tier economy + hull D, D39).
+    -> (program, report incl. d_ratio = builder D / true D, full-gate score vs the real Target)."""
+    parts = build(truth, cfg)
+    target = Target(parts, truth, cfg, economy="tier")
+    blind = BlindTarget(target, truth.budget, renders(parts, truth, target, cfg, cfg["carve"]["res"]))
+    prog, report = build_from_target(blind, SealedJudge(target, cfg), cfg, seed)
+    report["d_ratio"] = round(report["d_blind"] / target.diagonal, 4)
+    return prog, report, score(build(prog, cfg), prog, target, cfg, gates="full")
+
+
 def run(name, seed, cfg, folder=None):
     truth = ir.load((folder or ROOT / "examples") / f"{name}.yaml")
-    parts = build(truth, cfg)
-    target = Target(parts, truth, cfg)
-    blind = BlindTarget(target, truth.budget, renders(parts, truth, target, cfg, cfg["carve"]["res"]))
-    judge = SealedJudge(target, cfg)
-    prog, report = build_from_target(blind, judge, cfg, seed)
-    s = score(build(prog, cfg), prog, target, cfg, gates="full")
+    prog, report, s = blind_build(truth, cfg, seed)
     ok = not s["failures"] and s["iou_orbit"] >= cfg["m1"]["threshold"]  # the M1.6 gate is T (D38)
     return prog, s, ok, report
 
@@ -66,7 +72,7 @@ def main():
                 look += f"  BELOW-FLOOR({floor})"
             print(f"{name:12s} s{seed} IoU {s['iou_orbit']:.3f} {'PASS' if ok else 'FAIL'}{look} parts {len(prog.parts):2d} faces {tris:4d} "
                   f"evals {rep['evals']:5d}/{rep['budget']} {rep['seconds']:6.1f}s  merges {rep['merges']} pruned {len(rep['pruned'])} "
-                  f"added {len(rep['added'])}  [{st}]" + ("" if not s["failures"] else f"  gates {[f.code for f in s['failures']]}"),
+                  f"added {len(rep['added'])}  D {rep['d_ratio']:.3f}  [{st}]" + ("" if not s["failures"] else f"  gates {[f.code for f in s['failures']]}"),
                   flush=True)
             if args.save:
                 Path(args.save).mkdir(parents=True, exist_ok=True)
