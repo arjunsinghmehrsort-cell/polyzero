@@ -1,0 +1,67 @@
+object: build
+polyir_version: 1
+palette: ['#F5E6C8', '#F2C14E', '#E88CA6', '#C0392B']
+budget: tiny
+parts:
+- name: m0
+  color: 1
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.033, 0.0312, 0.1357]
+      segments: 5
+  - xform:
+      translate: [0.1179, 0.0, 0.8253]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+  - array: {mode: radial, count: 6, axis: z, angle: 360.0}
+  - xform:
+      translate: [-0.0011, 0.0, -0.0236]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p0
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [1.0939, 1.0939, 0.6097]
+      segments: 12
+  - taper: {axis: z, factor: 0.5323}
+  - xform:
+      translate: [0.0, 0.0, -0.0002]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p1
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.4086, 0.3974, 0.2157]
+      segments: 10
+  - xform:
+      translate: [0.0, 0.0, 0.5865]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p2
+  color: 3
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.0984, 0.1041, 0.1001]
+      segments: 6
+  - xform:
+      translate: [0.0, 0.0, 0.7964]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]

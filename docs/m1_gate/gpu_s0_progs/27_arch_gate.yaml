@@ -1,0 +1,70 @@
+object: build
+polyir_version: 1
+palette: ['#8D99AE', '#5C6378']
+budget: tiny
+parts:
+- name: m0
+  color: 0
+  material_slot: 0
+  mirror: x
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.5056, 0.4986, 1.7821]
+  - xform:
+      translate: [0.9041, 0.0, 0.0052]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: m1
+  color: 1
+  material_slot: 0
+  mirror: x
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.6254, 0.0588, 0.1352]
+  - xform:
+      translate: [0.9041, -0.2791, 1.7873]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: m2
+  color: 1
+  material_slot: 0
+  mirror: x
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.6082, 0.0376, 0.1297]
+  - xform:
+      translate: [0.8941, 0.2772, 1.7972]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p2
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [1.8966, 0.4986, 0.21]
+  - xform:
+      translate: [0.0, 0.0, 1.9407]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p3
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [2.4163, 0.4969, 0.1644]
+  - xform:
+      translate: [0.0105, 0.0105, 1.7868]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]

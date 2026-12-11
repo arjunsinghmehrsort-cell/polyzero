@@ -1,0 +1,13 @@
+columns: target game, target front, rebuild game, rebuild front
+ 1 green 01_kite_shield_stand IoU 0.974 identified
+ 2 green 06_pillory_stocks IoU 0.988 identified
+ 3 green 11_coat_rack IoU 0.914 identified
+ 4 green 21_oak_tree IoU 0.928 identified
+ 5 green 23_saguaro IoU 0.943 identified
+ 6 amber 24_crystal_cluster IoU 0.824 identified
+ 7 green 30_potion_bottle IoU 0.937 identified
+ 8 green 33_standing_torch IoU 0.936 identified
+ 9 amber 36_axe_in_stump IoU 0.806 identified
+10 green 42_snowman IoU 0.929 identified
+11 green 43_burger IoU 0.939 identified
+12 green 45_drumstick IoU 0.936 identified
