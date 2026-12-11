@@ -86,7 +86,7 @@ def test_bucket_sizes_must_be_strictly_increasing():
     import copy
     soup = triangle_soup(build(ir.load(Path(__file__).parent.parent / "examples" / "crate.yaml"), CFG))
     views = camera_rig(CFG, *frame(soup["verts"].reshape(-1, 3)))
-    for bad in ([4, 16, 8], [4, 4, 8], [0, 8], [4.0, 8]):
+    for bad in ([4, 16, 8], [4, 4, 8], [0, 8], [4.0, 8], [True, 8]):
         cfg = copy.deepcopy(CFG)
         cfg["render"]["bucket_sizes"] = bad
         with pytest.raises(ValueError):
