@@ -82,7 +82,8 @@ def test_a_box_target_carves_to_the_box_within_one_voxel():
     prog = program(part("b", [prim(size=(1.0, 0.6, 0.4)), xform(translate=(0.1, 0, 0.2))]), budget="tiny")
     parts, blind, grid = setup(prog)
     hull = C.target_hull(blind, grid, CFG)
-    lo, hi = np.array([-0.4, -0.3, 0.0]), np.array([0.6, 0.3, 0.4])
+    v = parts[0].mesh.verts
+    lo, hi = v.min(0), v.max(0)
     p = grid.points
     shrunk = np.all((p > lo + grid.size) & (p < hi - grid.size), axis=1)
     grown = np.all((p > lo - 1.5 * grid.size) & (p < hi + 1.5 * grid.size), axis=1)
