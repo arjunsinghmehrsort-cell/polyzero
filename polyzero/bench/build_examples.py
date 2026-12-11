@@ -1,6 +1,7 @@
 """M1.6 bench (D38 order of work, step 6): build every example BLIND from its renders.
 Run: python -m polyzero.bench.build_examples [--seeds 0 1 2] [--names crate ...] [--save DIR]"""
 import argparse
+from pathlib import Path
 
 from .. import ir
 from ..config import load_config
@@ -68,6 +69,7 @@ def main():
                   f"added {len(rep['added'])}  [{st}]" + ("" if not s["failures"] else f"  gates {[f.code for f in s['failures']]}"),
                   flush=True)
             if args.save:
+                Path(args.save).mkdir(parents=True, exist_ok=True)
                 ir.save(prog, f"{args.save}/{name}_s{seed}.yaml")
     allv = [v for vs in ious.values() for v in vs]
     for name, vs in ious.items():
