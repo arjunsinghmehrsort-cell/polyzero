@@ -7,21 +7,49 @@
 ## Where we started (9 Dec 2026)
 Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-poly meshes only, flat colours, editable output, better than Claude in this one niche, open source, trainable on his own PC. Design went through 4 critique rounds.
 
-## Where we are now (11 Dec 2026, evening, native Linux)
-- **M0, pre-M1, M1.1–M1.6 done** (advisor PASS each). **M1.6 = blind build from renders** (D38): carve the target hull from 512 px renders → best-first slab decomposition → compaction (arrays/mirrors) → eval-budgeted refine → prune → residual additions → final refine + stage E. Gate 63/63 ≥ T (7 examples × seeds 0–2 × GPU / CPU-16 / CPU-4), step-8 advisor PASS on 1619335 (D38 lists 4 deviations as built). Regression: refine bench 21/21, `--discrete` 14/15. **442 tests pass (~5.3 min).** `main` = M1.6 merged locally, tag `m1.6` (**not pushed**).
-- **Low-end PC (D29, D37):** CPU-4 runs give the same results as the GPU run for run (eval budgets, not the clock, end the search). Windows 11 CPU-only run (WINDOWS_REPORT.md) matched Linux; its two test problems are fixed (`.gitattributes` LF, `needs_blender` skip guard, `blender.exe`).
+## Where we are now (11 Dec 2026, night, native Linux)
+- **M1.7 D11 kill gate: PASS (advisor PASS), at the boundary.** One blind attempt on all 45 (GPU, 1.6 h).
+  - Tiers 1+2: reach **26/32** (need 26), identified **31/32** (need 29), 0 gate/export failures, max 271 s/prop.
+  - 38_grindstone passed by 3e-5 (≈ 1 pixel).
+  - The 27 props never seen in smoke reach 21/27 = 77.8% (< 80%, not gated).
+  - Contact sheets: shapes right, structure often wrong (tilted thin parts lost, open frames filled, small colour parts lost, ~1.5–2× parts). D39 (f)–(h).
+  - Evidence: `docs/m1_gate/`.
+  - Merged to local `main`, tag `m1.7`.
+- **M0, pre-M1, M1.1–M1.6 done** (advisor PASS each). **M1.6 = blind build from renders** (D38): carve the target hull from 512 px renders → best-first slab decomposition → compaction (arrays/mirrors) → eval-budgeted refine → prune → residual additions → final refine + stage E. Gate 63/63 ≥ T (7 examples × seeds 0–2 × GPU / CPU-16 / CPU-4), step-8 advisor PASS on 1619335 (D38 lists 4 deviations as built). Regression: refine bench 21/21, `--discrete` 14/15. **451 tests pass (~6 min).**
+- **Low-end PC (D29, D37):** CPU-4 runs give the same results as the GPU run for run (eval budgets, not the clock, end the search), except 43_burger in the M1.7 check (refine clock backstop, D39 f; fix = D40(1)). Windows 11 CPU-only run (WINDOWS_REPORT.md) matched Linux; its two test problems are fixed (`.gitattributes` LF, `needs_blender` skip guard, `blender.exe`).
 - Files: builder `search/add.py` (+ `carve.py`, `decompose.py`, `compact.py`, `palette.py`), refine `search/refine.py` (+ `discrete.py`, `contact.py`, `chamfer.py`), Judge `judge/soft.py`, `judge/blind.py`. Benches: `python -m polyzero.bench.build_examples [--seeds 0 1 2] [--threads 4]`, `python -m polyzero.bench.refine_examples [--discrete]`.
-- **Planned, not built (D32):** multi-view user input (1/2/4/6 views), after M1.7. **Later ideas (Arjun, 11 Dec, after M3, not now):** a family of narrow models (mesh → texture → animation → coding, e.g. a Godot-first game-code model) and an app to publish niche models; Arjun has ~3–5 months (last semester).
-- **Git:** `main` (local) = M1.6 merge + tag `m1.6`; GitHub `main` is still d4cfab7. M1.7 work is on `wip/m1.7` (local). To push: in Claude's app run `cd /home/arjun/polyzero && PUSH_BRANCH=main ./scripts/push_to_github.sh` (Run button), or double-click "Push PolyZero to GitHub" on the Desktop; tags: `git push origin m1.6` after.
+- **Planned, not built (D32):** multi-view user input (1/2/4/6 views), after M1.8 (D40). **Later ideas (Arjun, 11 Dec, after M3, not now):** a family of narrow models (mesh → texture → animation → coding, e.g. a Godot-first game-code model) and an app to publish niche models; Arjun has ~3–5 months (last semester).
+- **Git:** `main` (local) = M1.7 merge + tags `m1.6`, `m1.7-gate`, `m1.7`; GitHub `main` is still d4cfab7 (nothing pushed). Post-gate work on `wip/m1.8` (local). To push: in Claude's app run `cd /home/arjun/polyzero && PUSH_BRANCH=main ./scripts/push_to_github.sh` (Run button), or double-click "Push PolyZero to GitHub" on the Desktop; tags: `git push origin m1.6 m1.7-gate m1.7` after.
 - **Windows side (D33):** native Windows works for CPU runs (WINDOWS_RUN.md); WSL2 needs SVM in the BIOS. Use native Linux for real runs.
 
 ## Where we left off — exact next step
-1. **M1.7 — the D11 kill gate, protocol pre-registered in D39** (advisor plan). Branch `wip/m1.7`. Code written + unit tests pass: tier economy (`Target(..., economy="tier")`), blind D from the hull (`add.hull_diagonal`, `SealedJudge.scale`), `bench/m1_gate.py` (identification, verdict, contact sheets, results.jsonl/--resume/--rescore/--export), `bench/contact_sheet.py`, `tests/test_m1_gate.py`. **Do next, in order:** (a) full pytest; (b) D39(1b) re-check: GPU `build_examples --seeds 0 1 2` must be 21/21 ≥ T, no BELOW-FLOOR (floors unchanged); if any run differs from step 6, CPU-4 seed 0 on the 7 must match GPU seed 0 (IoU ± 0.001, same evals, no CLOCK); (c) dry run `m1_gate --set examples --names crate sword --export --allow-dirty`; (d) commit, `git tag m1.7-gate` on a clean tree; (e) `python -m polyzero.bench.m1_gate --out out/m1_gate/gpu_s0 --export` (~2–3 h GPU), ONE attempt; (f) CPU-4 rerun of the 6 slowest props; (g) commit `docs/m1_gate/gpu_s0.json`, advisor gate. **KILL (reach < 26/32 or identified < 29/32 or any gate/export failure) = stop and take it to Arjun (D11).**
-2. Then M2 (generators + imitation policy) per IMPLEMENTATION §8 / ARCHITECTURE_V2 (D34, Arjun to review).
-3. **Work modes (D33):** PC when Arjun is here; Colab (`notebooks/colab_polyzero.ipynb`) for heavy runs; a Claude Code cloud session when the PC is off; GitHub is the hand-off.
+Plan D40 (advisor, M1.7 gate review). Branch `wip/m1.8` from `main`. In order:
+1. **Burger clock fix** (D39 f, D40(1)):
+   - Measure `build.s_per_eval_cpu4` on 43_burger with CPU-4 and the clock off: the max per-stage Δs/Δevals, rounded up to 0.01.
+   - Put it in the config with a comment.
+   - Re-check: CPU-4 burger 3500 evals, .9394 ± .001, no CLOCK; grindstone .8500/3478; GPU burger + candelabra byte-identical to `docs/m1_gate/gpu_s0_progs`; pytest green.
+2. **Held-out set H1** (D40(2)):
+   - The advisor reviews the quotas and the list first.
+   - Write 32 props (12 tier 1 + 20 tier 2) in `targets/h1/`.
+   - Hard gates on the true programs, distinctness on the 77-prop gallery, sha256 manifest, freeze.
+   - Never used for development.
+3. **H1 baseline** with the frozen `m1.7-gate` code (`git worktree` at the tag), GPU seed 0, report only (~1.5 h).
+4. **M1.8 "builder structure"** (D40(4)), time-boxed to 2 sessions:
+   - Plan, then advisor review, then code.
+   - Report-only metrics first.
+   - Then rotated prims → colour-aware decomposition → part economy → open frames.
+   - Bar pre-registered before code.
+5. **STOP before M2.** It needs Arjun: approve D34 (`docs/ARCHITECTURE_V2.md`) and pick the 3 generator categories. D32 multi-view is optional after M1.8 (logic + rendered-view bench only).
+6. **Work modes (D33):** PC when Arjun is here; Colab (`notebooks/colab_polyzero.ipynb`) for heavy runs; a Claude Code cloud session when the PC is off; GitHub is the hand-off.
 
 ## Queue for Arjun (needs him, not Claude)
-- **New 11 Dec:** push `main` + tag `m1.6` (M1.6 PASS) when you want it on GitHub; review D39 (Claude/advisor decided the economy leak: tier-based economy for blind builds, one-line undo).
+- **New 11 Dec night, read first:** D11 passed **at the boundary**.
+  - Grindstone passed by +3e-5; the 27 unseen props reach 21/27 = 77.8%.
+  - Look at the 3 contact sheets: `docs/m1_gate/gpu_s0_sheet_tier1.png`, `…tier2.png`, `…tier3.png` (columns: target game view, target front, rebuild game view, rebuild front).
+  - Then review D40, the post-gate plan: fix builder structure on a fresh held-out set before M2.
+- **Needed before M2 (Claude stops there):** approve or change D34 / `docs/ARCHITECTURE_V2.md`, and pick the 3 generator categories for M2 (e.g. the props your game needs first).
+- Push `main` + tags `m1.6 m1.7-gate m1.7` when you want them on GitHub.
+- 11 Dec: review D39 (Claude/advisor decided the economy leak: tier-based economy for blind builds, one-line undo).
 0. Delete the `polyzero-push` GitHub token if not done (github.com/settings/personal-access-tokens).
 1. Look at `docs/previews/*.png` and `out/targets2/*.png` (45 targets); open `.blend` files in Blender when you can.
 2. Run `./scripts/push_to_github.sh` whenever you want the latest commits on GitHub; delete the token afterwards (and any old ones pasted in chat).
@@ -34,7 +62,8 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 7. Run `./scripts/push_to_github.sh` to push the M1.5 commit when you want it on GitHub.
 
 ## Last 10 decisions (full list in DECISIONS.md)
-- D39 M1.7 gate protocol (pre-registered): blind Judge rule (tier economy, hull D), identification, one attempt, kill rule 26/32 reach + 29/32 identified + gates/export.
+- D40 Post-gate plan (advisor): burger clock fix, held-out H1 (32 props, frozen), H1 baseline, M1.8 builder structure (rotated prims, colour-aware split, part economy, open frames) with a pre-registered bar; stop before M2.
+- D39 M1.7 gate protocol (pre-registered) + **result: PASS at the boundary** (26/32, 31/32; deviations f–h).
 - D38 M1.6 blind build (advisor PASS 11 Dec, 63/63; deviations recorded).
 - D22 Kernel repairs (clamps too-wide widths, drops empty selections).
 - D23 Self-intersection gate per part.
