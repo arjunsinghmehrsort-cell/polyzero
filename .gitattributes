@@ -1,0 +1,16 @@
+# Check out text files with LF on every platform (Git for Windows defaults to
+# core.autocrlf=true, which changes bytes and breaks targets/m1v2/MANIFEST.sha256).
+* text=auto eol=lf
+
+# cmd.exe misreads labels in LF batch files
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.blend binary
+*.glb binary
+*.pt binary
+*.npy binary
+*.npz binary
+*.zip binary
