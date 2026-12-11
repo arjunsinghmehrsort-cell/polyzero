@@ -1,0 +1,7 @@
+start      evals     1 dt     5.3s  s/eval 5.3000  
+refine     evals  1800 dt   293.4s  s/eval 0.1630 False 
+prune      evals    18 dt     1.4s  s/eval 0.0800  
+additions  evals   932 dt   118.3s  s/eval 0.1270  
+final      evals   749 dt    60.6s  s/eval 0.0809 False 220
+total evals 3500 seconds 479.1 iou 0.9394
+EXIT 0

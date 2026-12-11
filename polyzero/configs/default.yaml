@@ -91,6 +91,12 @@ m1:
   cpu_check_props: 6             # M1.7: CPU-4 rerun of the N slowest GPU props (reported, must match)
   sheet_px: 192                  # contact-sheet tile size
 
+# D40(2): structure features of a target set (bench.target_features; report only, held-out quotas)
+features:
+  hole_min_px: 4                 # enclosed background pixels at judge.res for a view to count as having a hole
+  open_frame_views: 2            # a prop is an open frame if >= this many orbit views have a hole
+  small_colour_share: 0.03       # a used palette colour on < this share of the orbit pixels = a small colour part
+
 # M1.3 hidden-geometry gate (D27)
 hidden:
   res: 512
@@ -132,7 +138,7 @@ decompose:
 build:
   evals: {tiny: 4000, small: 8000, medium: 15000, large: 15000, huge: 15000}  # objective evals per build; the count ends each stage, not the clock
   split: {start_refine: 0.45, additions: 0.40, final: 0.15}  # shares of `evals` (final D28/D37 + stage E is reserved)
-  s_per_eval_cpu4: 0.07            # measured search eval on CPU, 4 threads (well, 10 Dec); clock backstop = evals x this x clock_factor
+  s_per_eval_cpu4: 0.17            # CPU-4 s/eval of the clocked stages (refine, final), measured on 43_burger 492 tris (tiny cap) with the clock off: refine 0.163 (D40(1), 11 Dec; was 0.07 from the well, D39 f). Valid to ~500 tris; re-measure before builds > 500 tris. Clock backstop = evals x this x clock_factor
   clock_factor: 2.0
   start_cap: 0.75                  # the start decomposition uses ceil(start_cap x max_parts) parts: headroom for additions
   p_evals: {tiny: 300, small: 500, medium: 800, large: 800, huge: 800}  # each compass run's eval cap inside the build
