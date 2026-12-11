@@ -8,7 +8,7 @@ from ..judge.blind import BlindTarget, renders
 from ..judge.soft import Target, score
 from ..kernel import build
 from ..search.add import SealedJudge, build_from_target
-from .refine_examples import PASS_IOU, ROOT
+from .refine_examples import ROOT
 
 
 def run(name, seed, cfg):
@@ -19,7 +19,7 @@ def run(name, seed, cfg):
     judge = SealedJudge(target, cfg)
     prog, report = build_from_target(blind, judge, cfg, seed)
     s = score(build(prog, cfg), prog, target, cfg, gates="full")
-    ok = not s["failures"] and s["iou_orbit"] >= PASS_IOU
+    ok = not s["failures"] and s["iou_orbit"] >= cfg["m1"]["threshold"]  # the M1.6 gate is T (D38)
     return prog, s, ok, report
 
 
@@ -32,18 +32,28 @@ def main():
     cfg = load_config()
     names = args.names or sorted(p.stem for p in (ROOT / "examples").glob("*.yaml"))
     passed = total = 0
+    T = cfg["m1"]["threshold"]
+    ious, rows = {}, []
     for name in names:
         for seed in args.seeds:
             prog, s, ok, rep = run(name, seed, cfg)
             passed, total = passed + ok, total + 1
+            ious.setdefault(name, []).append(s["iou_orbit"])
+            tris = sum(len(p.mesh.faces) for p in build(prog, cfg))
             st = " ".join(f"{x['stage']}:{x['evals']}" for x in rep["stages"])
-            print(f"{name:12s} s{seed} IoU {s['iou_orbit']:.3f} {'PASS' if ok else 'FAIL'} parts {len(prog.parts):2d} "
+            look = "  LOOK(< T+0.03)" if s["iou_orbit"] < T + 0.03 else ""
+            print(f"{name:12s} s{seed} IoU {s['iou_orbit']:.3f} {'PASS' if ok else 'FAIL'}{look} parts {len(prog.parts):2d} faces {tris:4d} "
                   f"evals {rep['evals']:5d}/{rep['budget']} {rep['seconds']:6.1f}s  merges {rep['merges']} pruned {len(rep['pruned'])} "
                   f"added {len(rep['added'])}  [{st}]" + ("" if not s["failures"] else f"  gates {[f.code for f in s['failures']]}"),
                   flush=True)
             if args.save:
                 ir.save(prog, f"{args.save}/{name}_s{seed}.yaml")
-    print(f"{passed}/{total} pass (IoU >= {PASS_IOU} and every full gate)")
+    allv = [v for vs in ious.values() for v in vs]
+    for name, vs in ious.items():
+        print(f"  {name:12s} min {min(vs):.3f} mean {sum(vs) / len(vs):.3f}")
+    print(f"quality (not gated): {sum(v >= T + cfg['m1']['threshold_margin'] for v in allv)}/{total} >= "
+          f"{T + cfg['m1']['threshold_margin']:.2f}, {sum(v >= 0.95 for v in allv)}/{total} >= 0.95")
+    print(f"GATE {passed}/{total} pass (IoU >= T = {T} and every full gate)")
 
 
 if __name__ == "__main__":
