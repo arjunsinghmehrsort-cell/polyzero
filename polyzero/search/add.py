@@ -1,0 +1,273 @@
+"""M1.6 blind build (D38 + the advisor's binding step-5 rules): a program from a BlindTarget.
+
+The builder sees only the BlindTarget (renders + rig + tier). The real Target is reachable only
+through a `SealedJudge` (score, full gates, refine, new-part polish); every objective eval it
+spends is counted. Order (D38 step-5 rules):
+  1 start: carve -> best-first decomposition with ceil(start_cap x max_parts) parts -> colours
+  2 compaction: each array/mirror merge kept only if fitness is not worse (1 eval each)
+  3 start check: full gates; a failing start drops its smallest part and retries (3 times)
+  4 joint refine (M1.5, eval-budgeted, no stage E) -> colours -> prune (smallest first, 1 eval)
+  5 residual additions: target hull - model hull, opened by 1 voxel; top components x prim
+    options render-scored (1 eval each); best 2 polished (new part only); accept on fitness gain,
+    IoU >= +add_iou and full gates; stop on no accept, the part cap, tris > 1.25x tier, budget
+  6 final: refine with the reserved share (D28/D37 final + stage E)
+"""
+import math
+import time
+
+import numpy as np
+
+from .. import ir
+from ..ir.schema import IRError
+from ..judge.soft import score
+from ..kernel import KernelError, build
+from ..render import rasterise, triangle_soup
+from . import carve as C
+from .cmaes import CMAES
+from .compact import compact
+from .decompose import exposure, fit, opened, part_ops, pieces
+from .palette import palette
+from .refine import _Search, refine
+
+
+class SealedJudge:
+    """The builder's only path to the real Target (D38(1)). Counts objective evals."""
+
+    def __init__(self, target, cfg):
+        self.__target, self.cfg, self.evals = target, cfg, 0
+
+    def _search(self, program, seed=0):
+        return _Search(program, self.__target, self.cfg, seed, seconds=1.0e9)
+
+    def evaluate(self, program):
+        """Search fitness of the program as written (1 eval) -> refine.Candidate or None."""
+        self.evals += 1
+        try:
+            s = self._search(program)
+        except (KernelError, IRError):
+            return None
+        return s.candidate(np.zeros(len(s.params)))
+
+    def full(self, program):
+        """Full-gate score dict (plain build), or None if it does not build."""
+        try:
+            return score(build(program, self.cfg), program, self.__target, self.cfg, gates="full")
+        except (KernelError, IRError):
+            return None
+
+    def refine(self, program, seed, **budget):
+        r = refine(program, self.__target, self.cfg, seed, **budget)
+        self.evals += r.evals
+        return r
+
+    def polish(self, program, name, evals, sigma, seed):
+        """CMA-ES on the params of part `name` only (D38: new-part polish, no control).
+        -> (program, Candidate) of the best point, or (program, None) if it does not build."""
+        try:
+            s = self._search(program, seed)
+        except (KernelError, IRError):
+            return program, None
+        idx = np.array([i for i, p in enumerate(s.params) if p.part == name], int)
+        start = s.candidate(np.zeros(len(s.params)))
+        self.evals += 1
+        if start is None or not len(idx):
+            return program, start
+        best = start
+        es = CMAES(start.x[idx], sigma, seed * 1009 + 7, bounds=(s.low[idx], s.high[idx]), max_evals=evals)
+        while not es.stop():
+            zs, values = es.ask(), []
+            for z in zs:
+                x = start.x.copy()
+                x[idx] = z
+                self.evals += 1
+                c = s.candidate(x)
+                values.append(self.cfg["refine"]["build_error_fitness"] if c is None else -c.fitness)
+                if c is not None and c.fitness > best.fitness:
+                    best = c
+            es.tell(zs, values)
+        return s.program(best.x), best
+
+
+def _plain(v):
+    """numpy scalars -> Python numbers, recursively (the IR stays YAML/JSON-clean)."""
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_plain(x) for x in v]
+    return v.item() if isinstance(v, np.generic) else v
+
+
+def _program(parts, pal, tier):
+    return ir.from_dict({"object": "build", "polyir_version": 1, "palette": list(pal), "budget": tier,
+                         "parts": [_plain(dict(p)) for p in parts]})
+
+
+def _parts(program):
+    return [dict(p) for p in ir.to_dict(program)["parts"]]
+
+
+def recolour(program, blind, cfg, pal):
+    """D38(9): each part's colour = the majority target colour over pixels where the model part is
+    drawn and the target silhouette is set (mirror copies count for their part); parts drawn
+    nowhere keep their colour."""
+    try:
+        built = build(program, cfg)
+    except (KernelError, IRError):
+        return program
+    soup = triangle_soup(built)
+    _, tri = rasterise(soup, blind.views, blind.res, cfg)
+    tri = tri.cpu().numpy()
+    sil = np.asarray(blind.silhouette, bool)
+    codes = np.round(np.clip(np.asarray(blind.rgb, float), 0, 1) * 255).astype(np.int64)
+    keys = (codes[..., 0] << 16) | (codes[..., 1] << 8) | codes[..., 2]
+    pal_keys = [int(h.lstrip("#"), 16) for h in pal]
+    base = [p.name.split(".mirror")[0] for p in built]
+    parts = _parts(program)
+    for p in parts:
+        ids = [i for i, b in enumerate(base) if b == p["name"]]
+        hit = (tri >= 0) & sil
+        mine = hit & np.isin(np.where(tri >= 0, soup["part"][np.clip(tri, 0, None)], -1), ids)
+        if not mine.any():
+            continue
+        vals, counts = np.unique(keys[mine], return_counts=True)
+        order = np.lexsort((vals, -counts))
+        for v in vals[order]:
+            if int(v) in pal_keys:
+                p["color"] = pal_keys.index(int(v))
+                break
+    return _program(parts, pal, program.budget)
+
+
+def _volume(part):
+    size = next(op["prim"]["size"] for op in part["ops"] if "prim" in op)
+    return float(np.prod(size))
+
+
+def _tris(program, cfg):
+    try:
+        return len(triangle_soup(build(program, cfg))["verts"])
+    except (KernelError, IRError):
+        return 10 ** 9
+
+
+def build_from_target(blind, judge, cfg, seed=0):
+    """-> (Program, report dict). Uses only `blind` and `judge`."""
+    b = cfg["build"]
+    tier = blind.budget
+    total = b["evals"][tier]
+    share = {k: int(v * total) for k, v in b["split"].items()}
+    clock = lambda n: n * b["s_per_eval_cpu4"] * b["clock_factor"]  # noqa: E731 (backstop only)
+    cap = cfg["budget_tiers"][tier]["max_parts"]
+    tri_cap = 1.25 * cfg["budget_tiers"][tier]["tris"][1]
+    began = time.perf_counter()
+    report = {"stages": [], "merges": [], "pruned": [], "added": []}
+
+    def stage(name, evals_before, extra=None):
+        report["stages"].append(dict({"stage": name, "evals": judge.evals - evals_before,
+                                      "seconds": round(time.perf_counter() - began, 2)}, **(extra or {})))
+
+    # 1 start
+    e0 = judge.evals
+    grid = C.Grid(blind.centre, blind.half, cfg["carve"]["grid"])
+    hull = C.target_hull(blind, grid, cfg)
+    pal = palette(blind, cfg)
+    fits = [f for _, f in pieces(hull, grid, cfg, math.ceil(b["start_cap"] * cap))]
+    parts = [{"name": f"p{i}", "color": 0, "ops": part_ops(f, blind, cfg)} for i, f in enumerate(fits)]
+    prog = recolour(_program(parts, pal, tier), blind, cfg, pal)
+    cur = judge.evaluate(prog)
+
+    # 2 compaction: fit index i lives in part p{i} until merged
+    owner = {i: f"p{i}" for i in range(len(fits))}
+    for k, m in enumerate(compact(fits, grid, blind, cfg)):
+        names = {owner[i] for i in m["members"]}
+        if len(names) != len(m["members"]):
+            continue
+        kept = [p for p in _parts(prog) if p["name"] not in names]
+        trial = recolour(_program(kept + [dict(m["part"], name=f"m{k}")], pal, tier), blind, cfg, pal)
+        c = judge.evaluate(trial)
+        if c is not None and cur is not None and c.fitness >= cur.fitness - 1e-9:
+            prog, cur = trial, c
+            for i in m["members"]:
+                owner[i] = f"m{k}"
+            report["merges"].append(m["kind"])
+    stage("start", e0, {"parts": len(prog.parts), "iou": cur.iou if cur else None})
+
+    # 3 start check: full gates; drop the smallest part on failure
+    for _ in range(3):
+        s = judge.full(prog)
+        if s is not None and not s["failures"] or len(prog.parts) <= 1:
+            break
+        parts = sorted(_parts(prog), key=_volume)[1:]
+        prog = _program(parts, pal, tier)
+        report.setdefault("start_dropped", 0)
+        report["start_dropped"] += 1
+
+    # 4 joint refine (no stage E), colours, prune
+    e0 = judge.evals
+    n = share["start_refine"] - judge.evals  # the start and compaction evals count against this share
+    r = judge.refine(prog, seed, max_evals=max(n, 50), p_evals=b["p_evals"][tier], seconds=clock(max(n, 50)), enum=False)
+    prog = recolour(ir.from_dict(r.program), blind, cfg, pal)
+    cur = judge.evaluate(prog)
+    stage("refine", e0, {"iou": r.iou, "passed": r.passed, "out_of_evals": r.out_of_evals})
+    e0 = judge.evals
+    for p in sorted(_parts(prog), key=_volume):
+        if len(prog.parts) <= 1:
+            break
+        trial = _program([q for q in _parts(prog) if q["name"] != p["name"]], pal, tier)
+        c = judge.evaluate(trial)
+        if c is not None and cur is not None and c.fitness >= cur.fitness and cur.iou - c.iou < b["prune_iou"]:
+            prog, cur = trial, c
+            report["pruned"].append(p["name"])
+    stage("prune", e0, {"parts": len(prog.parts), "iou": cur.iou if cur else None})
+
+    # 5 residual additions
+    e0 = judge.evals
+    limit = judge.evals + share["additions"]
+    n3 = grid.n
+    tried = 0
+    while judge.evals < limit and len(prog.parts) < cap and cur is not None:
+        model = C.model_hull(build(prog, cfg), blind, grid, cfg)
+        res = opened(hull & ~model, n3, b["residual_open_vox"])
+        labels = C.components(res, n3, cfg["decompose"]["min_voxels"])
+        accepted = False
+        for comp in range(1, min(labels.max(), b["residual_components"]) + 1):
+            if judge.evals >= limit:
+                break
+            blob = labels == comp
+            options = fit(blob, grid, cfg, exposure(blob, model, grid), every=True)[:b["residual_candidates"]]
+            name = f"a{len(report['added'])}_{tried}"
+            tried += 1
+            scored = []
+            for f in options:
+                trial = recolour(_program(_parts(prog) + [{"name": name, "color": 0, "ops": part_ops(f, blind, cfg)}],
+                                          pal, tier), blind, cfg, pal)
+                c = judge.evaluate(trial)
+                if c is not None:
+                    scored.append((c.fitness, len(scored), trial))
+            best = None
+            for _, _, trial in sorted(scored, key=lambda t: (-t[0], t[1]))[:b["residual_polish"]]:
+                polished, c = judge.polish(trial, name, b["polish_evals"], b["polish_sigma"], seed)
+                if c is not None and (best is None or c.fitness > best[1].fitness):
+                    best = (polished, c)
+            if best is None:
+                continue
+            trial, c = best
+            if (c.fitness > cur.fitness + cfg["refine"]["enum"]["min_gain"] and c.iou >= cur.iou + b["add_iou"]
+                    and _tris(trial, cfg) <= tri_cap):
+                s = judge.full(trial)
+                if s is not None and not s["failures"]:
+                    prog, cur, accepted = recolour(trial, blind, cfg, pal), c, True
+                    report["added"].append(name)
+                    break
+        if not accepted:
+            break
+    stage("additions", e0, {"parts": len(prog.parts), "iou": cur.iou if cur else None})
+
+    # 6 final: the reserved share (D28/D37 final + stage E)
+    e0 = judge.evals
+    n = max(share["final"] // 2, 50)  # half for the search, the rest is stage E's bounded polishes
+    r = judge.refine(prog, seed + 1, max_evals=n, p_evals=b["p_evals"][tier], seconds=clock(share["final"]), enum=True)
+    prog = recolour(ir.from_dict(r.program), blind, cfg, pal)
+    stage("final", e0, {"iou": r.iou, "passed": r.passed, "out_of_evals": r.out_of_evals})
+    report.update(evals=judge.evals, seconds=time.perf_counter() - began, budget=total, share=share)
+    return prog, report

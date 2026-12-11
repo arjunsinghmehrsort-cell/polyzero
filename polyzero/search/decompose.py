@@ -92,12 +92,13 @@ def _taper_factor(blob, grid, cfg):
     return float(np.clip(f, d["taper_range"][0], d["taper_range"][1])) if abs(f - 1) >= d["taper_min"] else 1.0
 
 
-def fit(blob, grid, cfg, exposed=ALL_EXPOSED):
+def fit(blob, grid, cfg, exposed=ALL_EXPOSED, every=False):
     """Best z-axis prim for a blob (bool over the grid). -> dict(type, taper, iou, rlo, rhi: the
     HULL-sized prim box the type was chosen and scored with, lo, hi: the same box with the hull
     overshoot shaved off = the prim to build). Types are compared hull-to-hull: against a fat
     hull a shaved box always beats a shaved cyl (it covers more), whatever the true shape.
-    `exposed`: (3, 2) bool, which faces are real surfaces (False = a cut against a sibling)."""
+    `exposed`: (3, 2) bool, which faces are real surfaces (False = a cut against a sibling).
+    every=True: every option (type x taper), best first (the residual loop render-scores them)."""
     d = cfg["decompose"]
     exposed = np.asarray(exposed, bool)
     lo, hi = _extents(blob, grid, cfg, exposed)
@@ -115,15 +116,16 @@ def fit(blob, grid, cfg, exposed=ALL_EXPOSED):
         blo = np.array([c[0] - bottom_half[0], c[1] - bottom_half[1], lo[2]])
         bhi = np.array([c[0] + bottom_half[0], c[1] + bottom_half[1], hi[2]])
         options += [(kind, f, blo, bhi) for kind in d["taper_prims"]]
-    best = None
+    found = []
     for kind, taper, plo, phi in options:
         occ = _inside(kind, plo, phi, cand, taper)
         union = (occ | mine).sum() + outside
         iou = (occ & mine).sum() / union if union else 0.0
-        if best is None or iou > best["iou"]:
-            best = {"type": kind, "rlo": plo, "rhi": phi, "taper": taper, "iou": float(iou)}
-    best["lo"], best["hi"] = _shave(best["rlo"], best["rhi"], grid, cfg, exposed)
-    return best
+        f = {"type": kind, "rlo": plo, "rhi": phi, "taper": taper, "iou": float(iou)}
+        f["lo"], f["hi"] = _shave(plo, phi, grid, cfg, exposed)
+        found.append(f)
+    found.sort(key=lambda f: -f["iou"])  # stable: ties keep the option order
+    return found if every else found[0]
 
 
 def slabs(blob, grid, cfg, axis=2):
@@ -274,3 +276,45 @@ def decompose(occ, grid, blind, cfg, cap=None):
     cap = cap or cfg["budget_tiers"][blind.budget]["max_parts"]
     return [{"name": f"p{i}", "color": 0, "ops": part_ops(f, blind, cfg)}
             for i, (_, f) in enumerate(pieces(occ, grid, cfg, cap))]
+
+
+def _shift3(vol, axis, step):
+    out = np.zeros_like(vol)
+    src, dst = [slice(None)] * 3, [slice(None)] * 3
+    src[axis] = slice(max(-step, 0), vol.shape[axis] - max(step, 0))
+    dst[axis] = slice(max(step, 0), vol.shape[axis] - max(-step, 0))
+    out[tuple(dst)] = vol[tuple(src)]
+    return out
+
+
+def opened(occ, n, k):
+    """Morphological opening (6-neighbour erode k times, then dilate k times): removes slivers
+    thinner than ~2k voxels (residual misalignment)."""
+    vol = occ.reshape(n, n, n)
+    for _ in range(k):
+        e = vol.copy()
+        for axis in range(3):
+            for step in (1, -1):
+                e &= _shift3(vol, axis, step)
+        vol = e
+    for _ in range(k):
+        dl = vol.copy()
+        for axis in range(3):
+            for step in (1, -1):
+                dl |= _shift3(vol, axis, step)
+        vol = dl
+    return vol.reshape(-1) & occ
+
+
+def exposure(blob, other, grid, share=0.5):
+    """(3, 2) bool: a face of `blob` is NOT exposed when at least `share` of the voxels just
+    outside it belong to `other` (a residual piece's face against the model: no shave there)."""
+    n = grid.n
+    vol, oth = blob.reshape(n, n, n), other.reshape(n, n, n)
+    out = np.ones((3, 2), bool)
+    for axis in range(3):
+        for side, step in ((0, -1), (1, 1)):
+            layer = _shift3(vol, axis, step) & ~vol
+            if layer.any() and (layer & oth).sum() >= share * layer.sum():
+                out[axis, side] = False
+    return out

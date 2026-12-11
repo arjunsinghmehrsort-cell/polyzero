@@ -293,3 +293,16 @@ def test_checkpoint_past_the_deadline_runs_no_repair_or_rollback():
     with pytest.raises(_OutOfTime):
         s.checkpoint()
     assert calls == [0.4] and s.safe is safe and s.repairs == 0 and s.rollbacks == 0
+
+
+def test_an_eval_budget_ends_the_search_not_the_clock():
+    """M1.6 (D38): with max_evals the search stops at the count (huge clock); p_evals caps each
+    compass run. Same seed + same budget -> same program."""
+    from polyzero.search.refine import refine as run_refine
+    prog = ir.load(ROOT / "examples" / "crate.yaml")
+    target = Target(build(prog, CFG), prog, CFG)
+    start = noisy_start(prog, target, CFG, np.random.default_rng(3))[0]
+    a = run_refine(start, target, CFG, seed=0, max_evals=150, p_evals=40, seconds=1.0e6)
+    b = run_refine(start, target, CFG, seed=0, max_evals=150, p_evals=40, seconds=1.0e6)
+    assert a.out_of_evals and a.evals <= 150 + CFG["refine"]["repair"]["max_full"] * 8
+    assert a.program == b.program
