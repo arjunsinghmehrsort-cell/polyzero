@@ -60,10 +60,9 @@ def run(name, seed, cfg):
     return result, start_iou, sigma, ok
 
 
-def discrete_run(name, seed, cfg):
-    """--discrete (report only, D36): the exact example with ONE discrete field moved (count +-2
-    or one allowed segments step, picked by the seed), then stage E alone. -> (field, old, moved,
-    result value, report)."""
+def moved_field(name, seed, cfg):
+    """The exact example with ONE discrete field moved (count +-2 or one allowed segments step,
+    picked by the seed). -> (program, target, field, old, moved, moved program) or None."""
     program = ir.load(ROOT / "examples" / f"{name}.yaml")
     target = Target(build(program, cfg), program, cfg)
     normal = ir.canonical(program, cfg)
@@ -78,9 +77,31 @@ def discrete_run(name, seed, cfg):
     else:
         options = E.neighbours(field, old, cfg)
     moved = options[int(rng.integers(len(options)))]
-    start = ir.from_dict(E.with_value(normal, field, moved))
+    return program, target, field, old, moved, ir.from_dict(E.with_value(normal, field, moved))
+
+
+def discrete_run(name, seed, cfg):
+    """--discrete (report only, D36): one discrete field moved, then stage E alone.
+    -> (field, old, moved, result value, report)."""
+    got = moved_field(name, seed, cfg)
+    if got is None:
+        return None
+    _, target, field, old, moved, start = got
     out, _, report = E.enumerate_program(start, target, cfg, seed)
     return field, old, moved, E.value_of(out, field), report
+
+
+def noisy_discrete_run(name, seed, cfg):
+    """--discrete --noisy (D36 known limit, M1.6 task 1): one discrete field moved AND continuous
+    noise (the bench noisy start), then the full refine (search, final rule, stage E).
+    -> (field, old, moved, result value, Result, start IoU)."""
+    got = moved_field(name, seed, cfg)
+    if got is None:
+        return None
+    _, target, field, old, moved, prog = got
+    start, start_iou, _ = noisy_start(prog, target, cfg, np.random.default_rng(seed))
+    result = refine(start, target, cfg, seed=seed)
+    return field, old, moved, E.value_of(result.program, field), result, start_iou
 
 
 def environment():
@@ -100,6 +121,7 @@ def main(argv=None):
     ap.add_argument("--seeds", nargs="*", type=int, default=[0, 1, 2])
     ap.add_argument("--threads", type=int, help="torch.set_num_threads (also set OMP_NUM_THREADS)")
     ap.add_argument("--discrete", action="store_true", help="stage E recovery report (D36)")
+    ap.add_argument("--noisy", action="store_true", help="with --discrete: add continuous noise and run the full refine")
     args = ap.parse_args(argv)
     if args.threads:
         import torch
@@ -107,6 +129,8 @@ def main(argv=None):
     print(environment(), flush=True)
     cfg = load_config()
     names = args.names or sorted(p.stem for p in (ROOT / "examples").glob("*.yaml"))
+    if args.discrete and args.noisy:
+        return noisy_discrete_main(names, args.seeds, cfg)
     if args.discrete:
         return discrete_main(names, args.seeds, cfg)
     rows, began, e_accepts, e_late, f_late, overrun = [], time.perf_counter(), 0, 0, 0, 0.0
@@ -157,6 +181,29 @@ def discrete_main(names, seeds, cfg):
                   f"{' ERROR ' + report['error'] if report.get('error') else ''}  {report['seconds']:.0f} s  "
                   f"{'RECOVERED' if ok else 'NOT RECOVERED'}", flush=True)
     print(f"{sum(rows)}/{len(rows)} recovered ({time.perf_counter() - began:.0f} s)")
+    return rows
+
+
+def noisy_discrete_main(names, seeds, cfg):
+    rows, began = [], time.perf_counter()
+    for name in names:
+        for seed in seeds:
+            out = noisy_discrete_run(name, seed, cfg)
+            if out is None:
+                continue
+            field, old, moved, got, result, start_iou = out
+            report = result.enum_report or {}
+            recovered = got == old
+            ok = result.passed and result.iou >= PASS_IOU
+            rows.append((recovered, ok))
+            print(f"{name:12s} seed {seed}  {field[0]}.{field[3]} {old} -> {moved} -> {got}  "
+                  f"start {start_iou:.3f} -> E {result.pre_enum_iou:.3f}->{result.iou:.3f} "
+                  f"gates {'ok' if result.passed else 'FAIL'}  accepts {result.enum_accepts or []} "
+                  f"gains {report.get('gains')} no_gain {report.get('no_gain')} polished {report.get('polished')} "
+                  f"{'E-OUT-OF-TIME ' if report.get('out_of_time') else ''}{result.seconds:.0f} s  "
+                  f"{'RECOVERED' if recovered else 'NOT RECOVERED'} {'PASS' if ok else 'MISS'}", flush=True)
+    print(f"{sum(r for r, _ in rows)}/{len(rows)} recovered, {sum(o for _, o in rows)}/{len(rows)} reach "
+          f"IoU >= {PASS_IOU} ({time.perf_counter() - began:.0f} s)")
     return rows
 
 
