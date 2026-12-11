@@ -4,6 +4,8 @@ nearest target, strict), every full gate + Blender export, wall time per prop.
 
   python -m polyzero.bench.m1_gate --out out/m1_gate/gpu_s0 --export
   python -m polyzero.bench.m1_gate --set examples --names crate sword --allow-dirty   (dry run)
+  python -m polyzero.bench.m1_gate --set h1 --out out/h1/<run>   (D40: held-out H1; identification
+      gallery = the 45 + H1 union, H1-only reported as a second line; no smoke-seen props)
 
 Kill rule on tiers m1.gate_tiers (32 props): reach >= need(reach_fraction), identified >=
 need(identify_fraction), no gate/export failure -> else KILL (D11). Wall > gate_max_seconds -> FAIL-time.
@@ -89,7 +91,8 @@ def machine():
         pass
     return {"env": environment(), "cpu": cpu, "gpu": gpu, "commit": _git("rev-parse", "HEAD"),
             "dirty": bool(_git("status", "--porcelain", "--untracked-files=no")),
-            "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest()}
+            "config_sha256": hashlib.sha256(CONFIG.read_bytes()).hexdigest(),
+            "changed_since_gate_tag": _git("diff", "--name-only", "m1.7-gate", "--").split()}
 
 
 def _tiers(folder, names, set_name):
@@ -98,7 +101,7 @@ def _tiers(folder, names, set_name):
     return yaml.safe_load((folder / "difficulty.yaml").read_text(encoding="utf-8"))
 
 
-def _row(name, tier, prog, s, report, ident, cfg, seen):
+def _row(name, tier, prog, s, report, ident, cfg, seen, ident_own=None):
     ok, _, runner, margin = ident
     clock = [x["stage"] for x in report.get("stages", []) if x.get("clock_out") or x.get("final_out_of_time")
              or x.get("enum_out_of_time")]
@@ -109,7 +112,9 @@ def _row(name, tier, prog, s, report, ident, cfg, seen):
             "parts": len(prog.parts), "tris": len(triangle_soup(built)["verts"]),
             "evals": report.get("evals"), "eval_budget": report.get("budget"),
             "seconds": round(report.get("seconds", 0.0), 1), "clock": clock,
-            "d_ratio": report.get("d_ratio"), "seen_in_smoke": name in seen}
+            "d_ratio": report.get("d_ratio"), "seen_in_smoke": name in seen,
+            **({} if ident_own is None else {"identified_own_set": bool(ident_own[0]), "runner_up_own_set": ident_own[2],
+                                              "margin_own_set": round(ident_own[3], 4)})}
 
 
 def _line(r, T):
@@ -124,7 +129,7 @@ def _line(r, T):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--set", choices=["m1v2", "examples"], default="m1v2")
+    ap.add_argument("--set", choices=["m1v2", "examples", "h1"], default="m1v2")
     ap.add_argument("--names", nargs="+")
     ap.add_argument("--threads", type=int)
     ap.add_argument("--out", default="out/m1_gate/run")
@@ -139,18 +144,19 @@ def main(argv=None):
     cfg = load_config()
     m = cfg["m1"]
     T = m["threshold"]
-    folder = ROOT / ("targets/m1v2" if args.set == "m1v2" else "examples")
+    folder = ROOT / {"m1v2": "targets/m1v2", "h1": "targets/h1", "examples": "examples"}[args.set]
     env = machine()
     if env["dirty"] and not (args.allow_dirty and args.set == "examples"):
         raise SystemExit("refusing: the working tree has uncommitted changes (freeze the code first)")
-    if args.set == "m1v2" and not manifest_ok(folder):
-        raise SystemExit("refusing: targets/m1v2 no longer match MANIFEST.sha256")
+    if args.set in ("m1v2", "h1") and not manifest_ok(folder):
+        raise SystemExit(f"refusing: {folder.relative_to(ROOT)} no longer matches MANIFEST.sha256")
     print(env["env"], f"\n# cpu {env['cpu']}  gpu {env['gpu']}  commit {env['commit'][:10]}"
           f"{' DIRTY' if env['dirty'] else ''}  config {env['config_sha256'][:10]}", flush=True)
 
-    gal = gallery(cfg, folder)
-    tiers = _tiers(folder, list(gal), args.set)
-    names = args.names or sorted(gal, key=lambda n: (tiers[n] not in m["gate_tiers"], n))
+    own = gallery(cfg, folder)
+    gal = {**gallery(cfg, ROOT / "targets" / "m1v2"), **own} if args.set == "h1" else own  # D40: union for H1
+    tiers = _tiers(folder, list(own), args.set)
+    names = args.names or sorted(own, key=lambda n: (tiers[n] not in m["gate_tiers"], n))
     seen = set(sorted(n for n in tiers if tiers[n] == 1)[:5]) if args.set == "m1v2" else set()
     out = ROOT / args.out
     (out / "progs").mkdir(parents=True, exist_ok=True)
@@ -179,7 +185,9 @@ def main(argv=None):
         else:
             prog, report, s = blind_build(truth, cfg, m["gate_seed"])
             ir.save(prog, out / "progs" / f"{name}.yaml")
-        r = _row(name, tiers[name], prog, s, report, identify(triangle_soup(build(prog, cfg)), gal, name, cfg), cfg, seen)
+        soup = triangle_soup(build(prog, cfg))
+        r = _row(name, tiers[name], prog, s, report, identify(soup, gal, name, cfg), cfg, seen,
+                 identify(soup, own, name, cfg) if gal is not own else None)
         if args.export:
             (out / "blend").mkdir(exist_ok=True)
             try:
@@ -203,6 +211,11 @@ def main(argv=None):
     if seen:
         print(f"without the 5 smoke props (not gated): reach {sum(r['reach'] for r in unseen)}/{len(unseen)}, "
               f"identified {sum(r['identified'] for r in unseen)}/{len(unseen)}")
+    if gal is not own:
+        g = [r for r in rows if r["tier"] in m["gate_tiers"]]
+        print(f"identified in the {len(own)}-prop own set only (second line, not the verdict): "
+              f"{sum(r['identified_own_set'] for r in g)}/{len(g)} (union gallery of {len(gal)}: "
+              f"{sum(r['identified'] for r in g)}/{len(g)})")
     print(f"GATE tiers {m['gate_tiers']}: reach {v['reach']}/{v['n']} (need {v['reach_need']}), identified "
           f"{v['identified']}/{v['n']} (need {v['identified_need']}), gate/export failures {len(v['broken'])} {v['broken']}, "
           f"max wall {max((r['seconds'] for r in rows), default=0):.0f}s (limit {m['gate_max_seconds']}) -> {v['verdict']}")
