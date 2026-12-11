@@ -16,8 +16,13 @@ def test_manifest_matches_files():
     files = sorted(p.name for p in DIR.glob("*.yaml"))
     assert len(files) == 46 and sorted(listed) == files  # 45 props + difficulty.yaml
     for name in files:
-        assert hashlib.sha256((DIR / name).read_bytes()).hexdigest() == listed[name], \
-            f"{name} changed after the manifest was frozen"
+        data = (DIR / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() == listed[name]:
+            continue  # the freeze is on raw bytes; a CRLF-only change still fails below
+        if hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest() == listed[name]:
+            pytest.fail(f"{name}: line endings changed (CRLF). Check out again with the repo's "
+                        ".gitattributes (eol=lf) or core.autocrlf=false; see docs/WINDOWS_RUN.md")
+        pytest.fail(f"{name} changed after the manifest was frozen")
 
 
 def test_difficulty_mix():

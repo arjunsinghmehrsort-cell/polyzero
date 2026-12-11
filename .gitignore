@@ -8,3 +8,4 @@ __pycache__/
 *.pt
 checkpoints/
 .claude/settings.local.json
+.bench_logs/

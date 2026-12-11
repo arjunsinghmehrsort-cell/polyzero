@@ -4,11 +4,11 @@ import subprocess
 
 import pytest
 
-from helpers import CFG, part, prim, program, xform
+from helpers import CFG, needs_blender, part, prim, program, xform
 from polyzero import ir
 from polyzero.blender import parity, run
 
-pytestmark = pytest.mark.skipif(not run.blender_path(CFG).exists(), reason="no Blender")
+pytestmark = needs_blender
 
 INSPECT = """
 import bpy, json

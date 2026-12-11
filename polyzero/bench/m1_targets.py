@@ -75,7 +75,7 @@ def main():
     print("worst box baselines:", *[f"{n} {b:.2f}" for b, n in sorted(zip(baseline, names), reverse=True)[:8]], sep="\n  ")
     ident = [int(np.argmax(matrix[:, j])) == j for j in range(len(names))]
     import yaml
-    tier = yaml.safe_load((ROOT / "targets" / "m1v2" / "difficulty.yaml").read_text())
+    tier = yaml.safe_load((ROOT / "targets" / "m1v2" / "difficulty.yaml").read_text(encoding="utf-8"))
     tris = [int(sum(len(f) - 2 for p in parts for f in p.mesh.faces)) for _, _, parts, _ in targets]
     for d in (1, 2, 3):
         pick = [k for k, n in enumerate(names) if tier[n] == d]

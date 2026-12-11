@@ -85,16 +85,19 @@ class Result:
     final_skipped: int = 0       # final candidates pruned: cheap IoU <= the incumbent's full IoU
     final_out_of_time: bool = False  # the final cap (refine.final_max_seconds) was hit
     search_overrun: float = 0.0  # search seconds past its cap (repair/rollback now stop at it)
+    out_of_evals: bool = False   # the eval budget (refine(max_evals=...), M1.6) ended the search
 
 
 class _Search:
-    def __init__(self, program, target, cfg, seed):
+    def __init__(self, program, target, cfg, seed, max_evals=None, p_evals=None, seconds=None):
         self.cfg, self.rc, self.target, self.seed = cfg, cfg["refine"], target, seed
         self.normal, self.params = P.extract(program, cfg, target.diagonal)
         self.low, self.high = P.bounds_of(self.params)
         self.cache = BuildCache(cfg)
         self.budget = program.budget
-        self.seconds = self.rc["max_seconds"][program.budget]
+        self.seconds = self.rc["max_seconds"][program.budget] if seconds is None else seconds
+        # M1.6 eval budgets (D38): the count ends the search, the clock is only a backstop
+        self.max_evals, self.p_evals, self.out_of_evals = max_evals, p_evals, False
         self.skey = E.structure_key(self.normal)  # full-gate cache key part (stage E swaps it)
         start = P.to_program(self.normal)
         try:
@@ -182,6 +185,9 @@ class _Search:
 
     def objective(self, x):
         if time.perf_counter() > self.deadline:
+            raise _OutOfTime
+        if self.max_evals is not None and self.evals >= self.max_evals:
+            self.out_of_evals = True
             raise _OutOfTime
         self.evals += 1
         c = self.candidate(x)
@@ -341,10 +347,14 @@ class _Search:
         dirs = self.directions()
         step = np.full(len(dirs), c["step0"])
         sign = np.ones(len(dirs))
+        began = self.evals
         while True:
             gained_from = self.best.fitness
             while (step >= c["step_min"]).any():
                 for k, d in enumerate(dirs):
+                    if self.p_evals is not None and self.evals - began >= self.p_evals:
+                        self.checkpoint()  # M1.6: this compass run's eval budget is spent
+                        return
                     if step[k] < c["step_min"]:
                         continue
                     before, ok = self.best.fitness, False
@@ -606,9 +616,12 @@ def _original(name, world):
     return original, world
 
 
-def refine(program, target, cfg, seed=0):
-    """Tune program's free numbers toward `target` (a judge.soft.Target). -> Result."""
-    search = _Search(program, target, cfg, seed)
+def refine(program, target, cfg, seed=0, max_evals=None, p_evals=None, seconds=None, enum=True):
+    """Tune program's free numbers toward `target` (a judge.soft.Target). -> Result.
+    M1.6 (D38): `max_evals` caps the search's objective evals, `p_evals` each compass run's, and
+    `seconds` replaces the tier clock cap (a backstop); all None = the M1.5 behaviour. enum=False
+    skips stage E (the M1.6 builder runs it once, at the end)."""
+    search = _Search(program, target, cfg, seed, max_evals, p_evals, seconds)
     search.run()
     began = time.perf_counter()
     overrun = max(0.0, began - search.deadline)
@@ -616,11 +629,11 @@ def refine(program, target, cfg, seed=0):
     final_seconds = time.perf_counter() - began
     feasible = float(np.mean([c.gates_ok for c in search.archive]))
     pre_iou, report = s["iou_orbit"], {"accepts": [], "seconds": 0.0}
-    if not flagged:
+    if not flagged and enum:
         x, s, report = E.enumerate_fields(search, x, s)
     return Result(P.write_back(search.normal, search.params, x, cfg), s["iou_orbit"], s["total"],
                   not s["failures"], flagged, search.archive[0].iou, search.evals,
                   time.perf_counter() - search.clock, search.stages, feasible, search.repaired,
                   search.rollbacks, final_seconds, search.repairs, search.repair_seconds,
                   pre_iou, report["accepts"], report["seconds"], report, search.final_checks,
-                  search.final_skipped, search.final_out_of_time, overrun)
+                  search.final_skipped, search.final_out_of_time, overrun, search.out_of_evals)

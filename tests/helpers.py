@@ -2,12 +2,16 @@
 from collections import Counter
 
 import numpy as np
+import pytest
 
 from polyzero import ir
+from polyzero.blender import run
 from polyzero.config import load_config
 from polyzero.kernel import build
 
 CFG = load_config()
+BLENDER = run.blender_path(CFG)
+needs_blender = pytest.mark.skipif(not BLENDER.exists(), reason=f"no Blender at {BLENDER}")
 
 
 def prim(type="box", size=(1, 1, 1), **extra):
