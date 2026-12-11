@@ -24,12 +24,11 @@ Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-
 
 ## Where we left off — exact next step
 Plan D40 (advisor, M1.7 gate review). Branch `wip/m1.8` from `main`. In order:
-1. **Burger clock fix** (D39 f, D40(1)):
-   - Measure `build.s_per_eval_cpu4` on 43_burger with CPU-4 and the clock off: the max per-stage Δs/Δevals, rounded up to 0.01.
-   - Put it in the config with a comment.
-   - Re-check: CPU-4 burger 3500 evals, .9394 ± .001, no CLOCK; grindstone .8500/3478; GPU burger + candelabra byte-identical to `docs/m1_gate/gpu_s0_progs`; pytest green.
+1. ~~Burger clock fix~~ **DONE** (7c80ae5): `s_per_eval_cpu4` 0.17; re-check passed (CPU-4 burger 3500 evals .939, no CLOCK; GPU byte-identical; pytest 453).
+   - Also done: H1 tooling (`bench.target_features`, `bench.heldout`), `m1_gate --set h1`, M1.8 step 0 metrics (cIoU, part ratio; 45 baseline in `docs/m1_gate/gpu_s0_step0_metrics.json`).
 2. **Held-out set H1** (D40(2)):
-   - The advisor reviews the quotas and the list first.
+   - The advisor approved the quotas and list with changes (D40 i–ix).
+   - **A fresh subagent is writing it now; Claude must not open H1 files, previews or baseline sheets until the M1.8 verdict.**
    - Write 32 props (12 tier 1 + 20 tier 2) in `targets/h1/`.
    - Hard gates on the true programs, distinctness on the 77-prop gallery, sha256 manifest, freeze.
    - Never used for development.
