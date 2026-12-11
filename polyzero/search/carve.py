@@ -20,9 +20,17 @@ class Grid:
     def __init__(self, centre, half, n):
         self.n, self.centre, self.half = n, np.asarray(centre, float), float(half)
         self.size = 2 * self.half / n  # voxel edge (world units)
-        axis = (np.arange(n) + 0.5) * self.size - self.half
-        x, y, z = np.meshgrid(axis, axis, axis, indexing="ij")
-        self.points = np.stack([x, y, z], -1).reshape(-1, 3) + self.centre
+
+    def centres(self, idx, dtype=np.float64):
+        """Flat voxel indices -> (m, 3) world voxel centres (computed on demand: the full 128^3
+        array would be 50 MB, D29)."""
+        ijk = np.stack(np.unravel_index(np.asarray(idx), (self.n,) * 3), 1).astype(dtype)
+        return ((ijk + 0.5) * self.size - self.half + self.centre).astype(dtype)
+
+    @property
+    def points(self):
+        """All voxel centres (tests only; builds the whole array)."""
+        return self.centres(np.arange(self.n ** 3))
 
     def index(self, points):
         """World points -> (m, 3) int voxel indices (clipped into the grid)."""
@@ -70,17 +78,24 @@ def carve(silhouette, depth, views, res, grid, cfg):
     voxel_px = grid.size * res / (2 * views[0]["half"])
     r = math.ceil(math.sqrt(3) / 2 * voxel_px)  # a voxel's half-diagonal, in pixels
     sil = _grow(np.asarray(silhouette, bool), r)
-    near = _near(np.asarray(depth, float), r)
+    near = _near(np.asarray(depth, np.float32), r)
     eps = c["depth_eps_vox"] * grid.size
-    occ = np.ones(len(grid.points), bool)
-    for k, v in enumerate(views):
-        px, py, pz = project(grid.points, [v], res)
-        ix, iy = np.floor(px[0]).astype(int), np.floor(py[0]).astype(int)
-        inside = (ix >= 0) & (ix < res) & (iy >= 0) & (iy < res)
-        ix, iy = np.clip(ix, 0, res - 1), np.clip(iy, 0, res - 1)
-        occ &= inside & sil[k][iy, ix]
-        d = near[k][iy, ix]
-        occ &= ~(np.isfinite(d) & (pz[0] < d - eps))  # no surface nearby: only the silhouette decides
+    occ = np.zeros(grid.n ** 3, bool)
+    for start in range(0, grid.n ** 3, c["block"]):  # blocks keep the peak small (D29)
+        idx = np.arange(start, min(start + c["block"], grid.n ** 3))
+        pts = grid.centres(idx)
+        keep = np.ones(len(idx), bool)
+        for k, v in enumerate(views):
+            px, py, pz = project(pts[keep], [v], res)
+            ix, iy = np.floor(px[0]).astype(np.int32), np.floor(py[0]).astype(np.int32)
+            inside = (ix >= 0) & (ix < res) & (iy >= 0) & (iy < res)
+            ix, iy = np.clip(ix, 0, res - 1), np.clip(iy, 0, res - 1)
+            d = near[k][iy, ix]
+            ok = inside & sil[k][iy, ix] & ~(np.isfinite(d) & (pz[0] < d - eps))  # no surface nearby: only the silhouette decides
+            keep[np.flatnonzero(keep)[~ok]] = False
+            if not keep.any():
+                break
+        occ[idx] = keep
     return occ
 
 
@@ -92,7 +107,7 @@ def target_hull(blind, grid, cfg):
 def model_hull(parts, blind, grid, cfg):
     """Occupancy of a built model, carved from ITS renders in the target's rig (like for like)."""
     if not parts:
-        return np.zeros(len(grid.points), bool)
+        return np.zeros(grid.n ** 3, bool)
     depth, tri = rasterise(triangle_soup(parts), blind.views, blind.res, cfg)
     depth, tri = depth.cpu().numpy(), tri.cpu().numpy()
     return carve(tri >= 0, depth, blind.views, blind.res, grid, cfg)
@@ -100,34 +115,48 @@ def model_hull(parts, blind, grid, cfg):
 
 def components(occ, n, min_voxels=1):
     """6-connected components of a (n^3,) occupancy -> int labels (n^3,), 0 = empty, 1.. by size
-    (largest first). numpy min-label propagation."""
-    vol = occ.reshape(n, n, n)
-    big = np.iinfo(np.int64).max
-    label = np.where(vol, np.arange(vol.size).reshape(vol.shape), big)
+    (largest first; ties by lowest voxel index). numpy graph labelling: min-label hooking over the
+    voxel adjacency edges with pointer jumping (a few dozen rounds even at 128^3)."""
+    occ = np.asarray(occ, bool).reshape(-1)
+    out = np.zeros(n ** 3, int)
+    idx = np.flatnonzero(occ)
+    if not len(idx):
+        return out
+    pos = np.full(n ** 3, -1, np.int32)
+    pos[idx] = np.arange(len(idx), dtype=np.int32)
+    coord = np.stack(np.unravel_index(idx, (n, n, n)), 1)
+    ea, eb = [], []
+    for axis, stride in enumerate((n * n, n, 1)):
+        ok = coord[:, axis] < n - 1
+        a = idx[ok]
+        hit = occ[a + stride]
+        ea.append(pos[a[hit]])
+        eb.append(pos[a[hit] + stride])
+    ea, eb = np.concatenate(ea), np.concatenate(eb)
+    lab = np.arange(len(idx))
     while True:
-        new = label.copy()
-        for axis in range(3):
-            for step in (1, -1):
-                shifted = np.roll(label, step, axis)
-                edge = [slice(None)] * 3
-                edge[axis] = 0 if step == 1 else -1  # np.roll wraps: block the wrap-around
-                shifted[tuple(edge)] = big
-                new = np.where(vol, np.minimum(new, shifted), big)
-        if np.array_equal(new, label):
+        la, lb = lab[ea], lab[eb]
+        lo, hi = np.minimum(la, lb), np.maximum(la, lb)
+        new = lab.copy()
+        np.minimum.at(new, hi, lo)  # hook the larger root onto the smaller
+        while True:  # pointer jumping to the root
+            nxt = new[new]
+            if np.array_equal(nxt, new):
+                break
+            new = nxt
+        if np.array_equal(new, lab):
             break
-        label = new
-    flat = label.reshape(-1)
-    roots, inverse, counts = np.unique(flat, return_inverse=True, return_counts=True)
-    order = np.argsort(-counts, kind="stable")
+        lab = new
+    roots, inverse, counts = np.unique(lab, return_inverse=True, return_counts=True)
+    order = np.lexsort((roots, -counts))
     rank = np.zeros(len(roots), int)
-    out_label = 1
+    k = 1
     for r in order:
-        if roots[r] == big:
-            continue
         if counts[r] >= min_voxels:
-            rank[r] = out_label
-            out_label += 1
-    return rank[inverse]
+            rank[r] = k
+            k += 1
+    out[idx] = rank[inverse.reshape(-1)]
+    return out
 
 
 def voxelise(parts, grid):

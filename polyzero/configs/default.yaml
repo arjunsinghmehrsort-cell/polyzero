@@ -99,9 +99,34 @@ hidden:
 
 # M1.6 occupancy from renders (D38(3), search/carve.py)
 carve:
-  grid: 64                         # voxels per side of the rig's frame cube
+  grid: 128                        # voxels per side of the rig's frame cube (64 = 2 Judge px per voxel: thin poles/blades fail the spike)
   res: 512                         # the builder carves from target renders at this resolution (128 px loses sub-pixel plates: sword blade)
-  depth_eps_vox: 1.5               # carve a voxel only if it is this many voxels in front of the nearest rendered surface (window = the voxel half-diagonal in px)
+  block: 262144                    # voxels projected per block (memory peak, D29)
+  depth_eps_vox: 0.9               # carve a voxel only if it is this many voxels in front of the nearest rendered surface (window = the voxel half-diagonal in px)
+
+# M1.6 voxel-space proposals (D38(4), search/decompose.py)
+decompose:
+  jump: 0.25                       # new z slab when a layer's voxel count or x/y extent differs from the slab mean by > 25%
+  bias_vox: [0.9, 0.9, 0.95]       # hull overshoot per exposed side, x/y/z voxels (no trim; measured on 20 random + 20 thin boxes/cyls at grid 128, depth_eps 0.9: 1.6-2.0 per axis, std 0.4; 11 Dec)
+  min_jump_vox: 2                  # ...and by at least this many voxels (thin parts: 2 -> 3 voxels is noise, not a new part)
+  min_slab: 2                      # a slab is at least this many voxel layers thick
+  thin_keep: 0.3                   # never shave a span below this fraction of its hull span
+  min_gain: 0.002                  # stop cutting when the best cut fixes fewer than 0.2% of the occupancy's voxels per extra piece
+  z_first: true                    # a whole component may only be cut into z slabs (props stack along z)
+  max_depth: 4                     # recursion depth of the x/y/z slab cuts
+  trim: 0                          # trimmed extents (percentile per side); 0: a 2% trim removed a layer on big faces only, so the bias depended on size
+  min_voxels: 4                    # ignore blobs smaller than this
+  prims: [box, cyl, cone, uvsphere]
+  taper_prims: [box, cyl]          # also tried with a fitted z taper (blades, poles, shades)
+  taper_min_layers: 4              # fit a taper only on blobs at least this many layers tall
+  taper_min: 0.15                  # ...and only when top/bottom width differs by this fraction
+  taper_range: [0.1, 3.0]
+  segments_by_px: [[3, 4], [6, 6], [12, 8], [24, 12], [1000000, 16]]   # [radius in Judge px below, segments]
+
+# M1.6 palette from target renders (D38, search/palette.py)
+palette:
+  max_colours: 8                   # more unique visible colours -> weighted k-means down to this many
+  kmeans_iters: 20
 
 # M1.4 Judge v0 soft terms (D28)
 judge:

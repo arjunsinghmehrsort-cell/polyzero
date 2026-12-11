@@ -47,9 +47,9 @@ def dilate(occ, n, r):
 @pytest.mark.parametrize("name", NAMES)
 def test_hull_contains_the_surface_and_is_not_much_bigger(name):
     """Containment by AREA (a sharp tip thinner than a pixel is legitimately lost, D38(3));
-    upper bound: the hull lies inside the true shape (voxels touched, 4x supersampled) grown by
-    1 voxel, but for <= 4% (concavities hidden from every view stay filled; measured 11 Dec:
-    well 10.7% = the space under its roof, sword 3.5% = thin tips, others less)."""
+    upper bound: the hull lies inside the true shape (voxels touched, 2x supersampled) grown by
+    2 voxels (grid 128: 1 Judge px), but for <= 1% (concavities hidden from every view stay
+    filled; measured 11 Dec: well 7.4% = the space under its roof, others <= 0.07%)."""
     prog = ir.load(ROOT / "examples" / f"{name}.yaml")
     parts, blind, grid = setup(prog)
     hull = C.target_hull(blind, grid, CFG)
@@ -62,10 +62,10 @@ def test_hull_contains_the_surface_and_is_not_much_bigger(name):
     inside = hull.reshape(n, n, n)[idx[:, 0], idx[:, 1], idx[:, 2]].reshape(-1, len(bary))
     contained = float((inside.mean(1) * area).sum() / area.sum())
     assert contained >= 0.99, (name, contained)
-    fine = C.voxelise(parts, C.Grid(grid.centre, grid.half, 4 * n)).reshape(n, 4, n, 4, n, 4)
+    fine = C.voxelise(parts, C.Grid(grid.centre, grid.half, 2 * n)).reshape(n, 2, n, 2, n, 2)
     true = fine.any(axis=(1, 3, 5)).reshape(-1)  # a voxel any part of which is inside
-    extra = (hull & ~dilate(true, n, 1)).sum()
-    allow = {"well": 0.12}.get(name, 0.04)  # well: the space under its gable roof is seen by no view
+    extra = (hull & ~dilate(true, n, 2)).sum()
+    allow = {"well": 0.08}.get(name, 0.01)  # well: the space under its gable roof is seen by no view
     assert extra <= allow * true.sum(), (name, int(extra), int(true.sum()))
 
 
