@@ -212,3 +212,84 @@ def test_chamfer_is_near_zero_at_the_target_and_has_a_gradient():
     lifted, grad = chamfer.value_and_grad(tri + np.array([0.0, 0.0, 0.05 * target.diagonal]))
     assert at_target < 0.3 and lifted > at_target + 0.5
     assert grad[..., 2].sum() > 0  # moving down lowers the loss
+
+
+# -- D37: the budgeted D28 final rule and the search deadline --------------------------------
+import pytest  # noqa: E402
+
+from polyzero.search.refine import Candidate, _OutOfTime  # noqa: E402
+
+
+def stub_search(table, cfg=CFG, safe=None, archive=()):
+    """A _Search on `stack()` whose full_score is a table x-tag -> (iou, total) or None (fails).
+    Returns (search, calls): calls lists the tags full-checked (cached or not)."""
+    s = _Search(stack(), target_of(stack(), cfg), cfg, 0)
+    calls = []
+
+    def full_score(c):
+        tag = float(c.x[0])
+        calls.append(tag)
+        row = table.get(tag)
+        out = None if row is None else {"iou_orbit": row[0], "total": row[1], "failures": []}
+        s.full[(s.skey, c.x.tobytes())] = out
+        return out
+    s.full_score = full_score
+    s.snap = lambda c: c
+    s.archive = list(archive)
+    if safe is not None:
+        s.safe = safe
+        s.full[(s.skey, safe.x.tobytes())] = None  # mark cached (the checkpoint did it)
+    return s, calls
+
+
+def cand(s_len, tag, iou, fitness, total=0.5):
+    x = np.zeros(s_len)
+    x[0] = tag
+    return Candidate(x, fitness, iou, total, True)
+
+
+def test_final_keeps_a_higher_iou_safe_over_a_passing_fitness_elite():
+    cfg = copy.deepcopy(CFG)
+    cfg["refine"]["elites"] = 1
+    n = len(_Search(stack(), target_of(stack()), cfg, 0).params)
+    start, top, fit, safe = (cand(n, 0.0, 0.5, 0.1), cand(n, 0.1, 0.98, 0.2),
+                             cand(n, 0.2, 0.96, 0.9), cand(n, 0.3, 0.97, 0.5))
+    table = {0.1: None, 0.2: (0.96, 0.8), 0.3: (0.97, 0.7)}  # top fails, fit and safe pass
+    s, calls = stub_search(table, cfg, safe, [start, top, fit, safe])
+    x, score_, flagged = s.final()
+    assert float(x[0]) == 0.3 and not flagged  # old order returned the 0.96 fitness elite
+    assert 0.2 not in calls  # cheap IoU 0.96 <= incumbent 0.97: never full-checked
+    assert s.final_checks == 1 and s.final_skipped >= 1  # only `top` was checked uncached
+
+
+def test_final_cap_zero_returns_safe_without_checks_else_the_flagged_start():
+    cfg = copy.deepcopy(CFG)
+    cfg["refine"]["final_max_seconds"] = {k: 0 for k in cfg["refine"]["final_max_seconds"]}
+    n = len(_Search(stack(), target_of(stack()), cfg, 0).params)
+    start, top, safe = cand(n, 0.0, 0.5, 0.1), cand(n, 0.1, 0.99, 0.9), cand(n, 0.3, 0.97, 0.5)
+    s, _ = stub_search({0.1: (0.99, 0.9), 0.3: (0.97, 0.7)}, cfg, safe, [start, top, safe])
+    x, _, flagged = s.final()
+    assert float(x[0]) == 0.3 and not flagged and s.final_checks == 0 and s.final_out_of_time
+    s, calls = stub_search({0.1: (0.99, 0.9)}, cfg, None, [start, top])
+    x, _, flagged = s.final()
+    assert flagged and float(x[0]) == 0.0 and calls == []
+
+
+def test_final_without_a_pass_at_T_picks_the_highest_total():
+    n = len(_Search(stack(), target_of(stack()), CFG, 0).params)
+    T = target_of(stack()).threshold
+    start, a, b = cand(n, 0.0, 0.5, 0.1), cand(n, 0.1, T - 0.05, 0.9), cand(n, 0.2, T - 0.15, 0.8)
+    s, _ = stub_search({0.1: (T - 0.05, 0.6), 0.2: (T - 0.15, 0.7)}, CFG, None, [start, a, b])
+    x, score_, flagged = s.final()
+    assert float(x[0]) == 0.2 and score_["total"] == 0.7 and not flagged
+
+
+def test_checkpoint_past_the_deadline_runs_no_repair_or_rollback():
+    n = len(_Search(stack(), target_of(stack()), CFG, 0).params)
+    safe, bad = cand(n, 0.3, 0.97, 0.5), cand(n, 0.4, 0.98, 0.9)
+    s, calls = stub_search({0.3: (0.97, 0.7)}, CFG, safe, [safe, bad])
+    s.best, s.trail = bad, [(bad, None)]
+    s.deadline = time.perf_counter() - 1.0
+    with pytest.raises(_OutOfTime):
+        s.checkpoint()
+    assert calls == [0.4] and s.safe is safe and s.repairs == 0 and s.rollbacks == 0

@@ -109,19 +109,23 @@ def main(argv=None):
     names = args.names or sorted(p.stem for p in (ROOT / "examples").glob("*.yaml"))
     if args.discrete:
         return discrete_main(names, args.seeds, cfg)
-    rows, began, e_accepts, e_late = [], time.perf_counter(), 0, 0
+    rows, began, e_accepts, e_late, f_late, overrun = [], time.perf_counter(), 0, 0, 0, 0.0
     for name in names:
         for seed in args.seeds:
             result, start_iou, sigma, ok = run(name, seed, cfg)
             rows.append(ok)
             e_accepts += len(result.enum_accepts or [])
             e_late += bool((result.enum_report or {}).get("out_of_time"))
+            f_late += result.final_out_of_time
+            overrun = max(overrun, result.search_overrun)
             stages = " ".join(f"{s[0].split()[0]}:{s[1]}/{s[2]:.3f}/{s[3]:.0f}s"
                               + (f"/{1000 * s[3] / s[1]:.0f}ms" if s[1] else "") for s in result.stages)
             print(f"{name:12s} seed {seed}  noise {sigma:.2f}  start {start_iou:.3f} -> {result.iou:.3f}  "
                   f"gates {'ok' if result.passed else 'FAIL'}{' FLAGGED' if result.flagged else ''}  "
                   f"feasible {result.feasible:.0%} repaired {result.repaired} repairs {result.repairs} rollbacks {result.rollbacks}  "
-                  f"{result.evals} evals {result.seconds:5.1f} s (final {result.final_seconds:.0f} s, "
+                  f"{result.evals} evals {result.seconds:5.1f} s (final {result.final_seconds:.0f} s "
+                  f"{result.final_checks} checks {result.final_skipped} skipped"
+                  f"{' FINAL-OUT-OF-TIME' if result.final_out_of_time else ''}, overrun {result.search_overrun:.0f} s, "
                   f"repair {result.repair_seconds:.0f} s)  "
                   f"E {result.pre_enum_iou:.3f}->{result.iou:.3f} accepts {result.enum_accepts or []} "
                   f"{(result.enum_report or {}).get('gains') or ''} "
@@ -131,7 +135,8 @@ def main(argv=None):
                   f"[{stages}]  {'PASS' if ok else 'MISS'}", flush=True)
     print(f"{sum(rows)}/{len(rows)} reach IoU >= {PASS_IOU} with full gates "
           f"({time.perf_counter() - began:.0f} s); stage E: {e_accepts} accepts "
-          f"(every one is false: starts have the target structure), {e_late} out of time")
+          f"(every one is false: starts have the target structure), {e_late} out of time; "
+          f"final out of time {f_late}; max search overrun {overrun:.0f} s")
     return rows
 
 

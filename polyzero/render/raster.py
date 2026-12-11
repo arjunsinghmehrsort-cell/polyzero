@@ -22,6 +22,9 @@ def rasterise(soup, views, res, cfg, dev=None):
     (quantised depth, triangle id) key.
     """
     dev = dev or device()
+    sizes = list(cfg["render"]["bucket_sizes"])
+    if any(not isinstance(v, int) or v <= 0 for v in sizes) or any(b <= a for a, b in zip(sizes, sizes[1:])):
+        raise ValueError(f"render.bucket_sizes must be strictly increasing positive integers: {sizes}")
     tri = soup["verts"]
     count, nv = len(tri), len(views)
     px, py, pz = (torch.as_tensor(a.reshape(nv, count, 3), dtype=torch.float32, device=dev)

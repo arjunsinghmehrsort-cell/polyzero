@@ -81,6 +81,10 @@ class Result:
     enum_accepts: list = None    # stage E: [(part, key, old, new)]
     enum_seconds: float = 0.0
     enum_report: dict = None     # stage E report (polished, controls, evals, out_of_time, ...)
+    final_checks: int = 0        # uncached full-gate checks in final() (D37)
+    final_skipped: int = 0       # final candidates pruned: cheap IoU <= the incumbent's full IoU
+    final_out_of_time: bool = False  # the final cap (refine.final_max_seconds) was hit
+    search_overrun: float = 0.0  # search seconds past its cap (repair/rollback now stop at it)
 
 
 class _Search:
@@ -170,6 +174,12 @@ class _Search:
             self.best = c
             self.trail.append((c, self.move))
 
+    def _in_time(self):
+        """Raise _OutOfTime past the deadline (D37: repair and rollback stop at the search cap;
+        final() reads only archive and safe, so the state stays valid)."""
+        if time.perf_counter() > self.deadline:
+            raise _OutOfTime
+
     def objective(self, x):
         if time.perf_counter() > self.deadline:
             raise _OutOfTime
@@ -191,13 +201,16 @@ class _Search:
         if self.full_score(self.best):
             self._passed(self.best)
             return
+        self._in_time()  # the hidden check below, repair and rollback all cost full-gate time
         prog = self.program(self.best.x)
         hidden = [f.part for f in check(build(prog, self.cfg), prog, self.cfg)
                   if f.code == "hidden_part" and f.part]
         fresh = [h for h in hidden if h not in self.unrepairable]
         began = time.perf_counter()
-        fixed = self.repair(self.best, fresh) if fresh else None
-        self.repair_seconds += time.perf_counter() - began
+        try:
+            fixed = self.repair(self.best, fresh) if fresh else None
+        finally:
+            self.repair_seconds += time.perf_counter() - began
         if fresh and fixed is None:
             self.unrepairable.update(fresh)  # watched from now on; repair costs seconds per try
         if fixed is not None:
@@ -245,11 +258,13 @@ class _Search:
                     y[i] = np.clip(y[i] + sign * step, self.low[i], self.high[i])
                     if y[i] == c.x[i]:
                         continue
+                    self._in_time()
                     self.evals += 1
                     k = self.candidate(y)
                     if k is not None and k.gates_ok:
                         tries.append(k)
         for k in sorted(tries, key=lambda k: -k.fitness)[:rc["max_full"]]:
+            self._in_time()
             if self.full_score(k):
                 return k
         return None
@@ -259,6 +274,7 @@ class _Search:
         low, high = -1, len(self.trail) - 1  # trail[low] passes (-1 = safe); trail[high] fails
         while high - low > 1:
             mid = (low + high) // 2
+            self._in_time()
             if self.full_score(self.trail[mid][0]):
                 low = mid
             else:
@@ -514,34 +530,71 @@ class _Search:
 
     # -- final rule ---------------------------------------------------------------------------
     def final(self):
-        """D28: elites by IoU (>= T) then by fitness, plus the last full-passing point, snapped,
-        checked with the FULL gates on a plain build(); the start program is checked last."""
+        """D28 final rule, budgeted (D37). The last full-passing point `safe` (its full score is
+        cached by the checkpoint, so free) is the incumbent. If it has IoU >= T, only candidates
+        whose cheap IoU beats its full IoU are checked, in falling IoU order; the first that
+        passes with a higher full IoU >= T wins. Otherwise the D28 order: elites by IoU (>= T),
+        then by fitness, then the start; the first passing with IoU >= T wins, else the highest
+        total. Snaps and FULL gates on a plain build(). Past refine.final_max_seconds no new
+        candidate is checked: the best checked one is returned (budgeted D28). The start program
+        is returned, flagged, only when nothing checked passes."""
         n, T = self.rc["elites"], self.target.threshold
+        deadline = time.perf_counter() + self.rc["final_max_seconds"][self.budget]
+        self.final_checks, self.final_skipped, self.final_out_of_time = 0, 0, False
         by_iou = sorted((c for c in self.archive if c.iou >= T), key=lambda c: -c.iou)[:n]
         by_fit = sorted(self.archive, key=lambda c: -c.fitness)[:n]
-        extra = [self.safe] if self.safe is not None else []
-        seen, order = set(), []
-        for c in by_iou + by_fit + extra + [self.archive[0]]:
-            key = c.x.tobytes()
-            if key not in seen:
-                seen.add(key)
-                order.append(c)
-        fallback = None
-        for c in order:
-            c = self.snap(c)
+        seen, union = set(), []
+        for c in by_iou + by_fit:
+            if c.x.tobytes() not in seen:
+                seen.add(c.x.tobytes())
+                union.append(c)
+        passed = []  # (x, full score) of every checked candidate that passes
+
+        def full(c):
+            if (self.skey, c.x.tobytes()) not in self.full:
+                self.final_checks += 1
             s = self.full_score(c)
-            if s is None:
-                continue
-            if s["iou_orbit"] >= T:
+            if s is not None:
+                passed.append((c.x, s))
+            return s
+
+        if self.safe is not None:
+            assert (self.skey, self.safe.x.tobytes()) in self.full, "safe is full-checked when set"
+            full(self.safe)
+        inc = max((p for p in passed if p[1]["iou_orbit"] >= T), key=lambda p: p[1]["iou_orbit"],
+                  default=None)
+        if inc is not None:  # prune mode: only a higher IoU can replace the incumbent
+            for c in sorted(union, key=lambda c: -c.iou):
+                if c.iou <= inc[1]["iou_orbit"]:
+                    self.final_skipped += 1
+                    continue
+                if time.perf_counter() > deadline:
+                    self.final_out_of_time = True
+                    break
+                c = self.snap(c)
+                s = full(c)
+                if s is not None and T <= s["iou_orbit"] and s["iou_orbit"] > inc[1]["iou_orbit"]:
+                    return c.x, s, False
+            return inc[0], inc[1], False
+        start = self.archive[0]
+        if start.x.tobytes() not in seen:
+            union.append(start)
+        for c in union:
+            if time.perf_counter() > deadline:
+                self.final_out_of_time = True
+                break
+            c = self.snap(c)
+            s = full(c)
+            if s is not None and s["iou_orbit"] >= T:
                 return c.x, s, False
-            if fallback is None or s["total"] > fallback[1]["total"]:
-                fallback = (c.x, s)
-        if fallback is not None:
-            return fallback[0], fallback[1], False
-        x = self.archive[0].x
+        if passed:  # none reached T (or the cap hit): the highest IoU >= T, else the highest total
+            above = [p for p in passed if p[1]["iou_orbit"] >= T]
+            if above:
+                return max(above, key=lambda p: p[1]["iou_orbit"]) + (False,)
+            return max(passed, key=lambda p: p[1]["total"]) + (False,)
+        x = start.x
         prog = self.program(x)
         return x, score(build(prog, self.cfg), prog, self.target, self.cfg, gates="full"), True
-
 
 def _original(name, world):
     """(original part name, world vector for it): a mirror copy moves as its original reflected."""
@@ -558,6 +611,7 @@ def refine(program, target, cfg, seed=0):
     search = _Search(program, target, cfg, seed)
     search.run()
     began = time.perf_counter()
+    overrun = max(0.0, began - search.deadline)
     x, s, flagged = search.final()
     final_seconds = time.perf_counter() - began
     feasible = float(np.mean([c.gates_ok for c in search.archive]))
@@ -568,4 +622,5 @@ def refine(program, target, cfg, seed=0):
                   not s["failures"], flagged, search.archive[0].iou, search.evals,
                   time.perf_counter() - search.clock, search.stages, feasible, search.repaired,
                   search.rollbacks, final_seconds, search.repairs, search.repair_seconds,
-                  pre_iou, report["accepts"], report["seconds"], report)
+                  pre_iou, report["accepts"], report["seconds"], report, search.final_checks,
+                  search.final_skipped, search.final_out_of_time, overrun)
