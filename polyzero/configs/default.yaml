@@ -97,6 +97,12 @@ hidden:
   max_same_part_overlap: 0.01      # shells of one part inside each other (the D23 coplanar gap)
   chunk_pairs: 2000000             # speed only: point x triangle pairs per distance batch (memory cap)
 
+# M1.6 occupancy from renders (D38(3), search/carve.py)
+carve:
+  grid: 64                         # voxels per side of the rig's frame cube
+  res: 512                         # the builder carves from target renders at this resolution (128 px loses sub-pixel plates: sword blade)
+  depth_eps_vox: 1.5               # carve a voxel only if it is this many voxels in front of the nearest rendered surface (window = the voxel half-diagonal in px)
+
 # M1.4 Judge v0 soft terms (D28)
 judge:
   res: 128                         # resolution of the soft-term renders (same as the D11 gate metric)
