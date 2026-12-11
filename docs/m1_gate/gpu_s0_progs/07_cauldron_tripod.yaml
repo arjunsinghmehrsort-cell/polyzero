@@ -1,0 +1,103 @@
+object: build
+polyir_version: 1
+palette: ['#2B2D42', '#6B4226', '#8D99AE']
+budget: tiny
+parts:
+- name: a0_0
+  color: 1
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.0665, 0.0504, 0.5742]
+      segments: 6
+  - taper: {axis: z, factor: 1.1188}
+  - xform:
+      translate: [-0.097, -0.1723, 0.0021]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: a1_1
+  color: 2
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.0776, 0.0166, 0.0975]
+      segments: 6
+  - xform:
+      translate: [0.1359, -0.0056, 0.8962]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: a2_2
+  color: 1
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.0425, 0.0399, 0.1028]
+  - xform:
+      translate: [0.2032, 0.0, -0.0035]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p0
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: uvsphere
+      size: [0.6109, 0.5953, 0.4933]
+      segments: 12
+      rings: 6
+  - xform:
+      translate: [0.0003, 0.0, 0.4502]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p1
+  color: 1
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.0673, 0.0634, 0.5385]
+      segments: 6
+  - xform:
+      translate: [-0.1013, 0.1724, 0.0091]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p3
+  color: 1
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.0514, 0.047, 0.6557]
+  - xform:
+      translate: [0.1937, -0.0001, -0.0016]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p4
+  color: 2
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.3748, 0.0187, 0.1854]
+  - taper: {axis: z, factor: 0.5987}
+  - xform:
+      translate: [-0.0013, -0.0102, 0.9025]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]

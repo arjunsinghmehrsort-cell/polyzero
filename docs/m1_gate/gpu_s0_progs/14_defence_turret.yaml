@@ -1,0 +1,100 @@
+object: build
+polyir_version: 1
+palette: ['#4A4F5C', '#8D99AE', '#C0392B']
+budget: tiny
+parts:
+- name: m0
+  color: 1
+  material_slot: 0
+  mirror: x
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.065, 0.4849, 0.1018]
+  - xform:
+      translate: [0.14, -0.5066, 0.5879]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p0
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.7487, 0.8044, 0.217]
+      segments: 12
+  - xform:
+      translate: [0.0, -0.0032, 0.0039]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p1
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.4297, 0.5104, 0.2546]
+  - xform:
+      translate: [0.0, -0.0089, 0.5561]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p2
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.5679, 0.4663, 0.3307]
+  - xform:
+      translate: [0.0, 0.0053, 0.4627]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p3
+  color: 1
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.308, 0.3033, 0.2291]
+      segments: 8
+  - xform:
+      translate: [0.0, -0.0032, 0.2209]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p6
+  color: 0
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: box
+      size: [0.3394, 0.3274, 0.0127]
+  - xform:
+      translate: [0.0, -0.0159, 0.45]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]
+- name: p7
+  color: 2
+  material_slot: 0
+  mirror: none
+  material: ''
+  ops:
+  - prim:
+      type: cyl
+      size: [0.1451, 0.1238, 0.0569]
+      segments: 6
+  - taper: {axis: z, factor: 0.5503}
+  - xform:
+      translate: [0.0, -0.0032, 0.8102]
+      rotate: [0.0, 0.0, 0.0]
+      scale: [1.0, 1.0, 1.0]

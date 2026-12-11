@@ -32,6 +32,33 @@ def silhouettes(soup, views, res, cfg):
     return (rasterise(soup, views, res, cfg)[1] >= 0).cpu().numpy()
 
 
+def gallery(cfg, folder=None):
+    """M1.7 identification gallery: per target name, its soup, own rig and orbit silhouettes at
+    judge.res (the D26 matrix metric)."""
+    out = {}
+    for path in sorted((folder or ROOT / "targets" / "m1v2").glob("[0-9a-z]*.yaml")):
+        if path.stem == "difficulty":
+            continue
+        soup = triangle_soup(build(ir.load(path), cfg))
+        views = camera_rig(cfg, *frame(soup["verts"].reshape(-1, 3)))
+        out[path.stem] = {"soup": soup, "views": views,
+                          "sil": silhouettes(soup, views, cfg["judge"]["res"], cfg)}
+    return out
+
+
+def identify(soup, gal, own, cfg):
+    """M1.7 (advisor plan): the candidate soup scaled to each gallery target's bounding sphere,
+    rendered in that target's rig, mean orbit IoU. Identified only if its own target scores
+    strictly highest (a tie is not identified). -> (identified, {name: iou}, runner_up, margin)."""
+    orbit = cfg["render"]["orbit_views"]
+    ious = {name: float(mean_iou(g["sil"], silhouettes(normalised(soup, g["soup"]), g["views"],
+                                                         cfg["judge"]["res"], cfg), orbit))
+            for name, g in gal.items()}
+    runner = max((n for n in ious if n != own), key=lambda n: (ious[n], n))
+    margin = ious[own] - ious[runner]
+    return margin > 0, ious, runner, margin
+
+
 def load_targets(cfg):
     out = []
     for path in sorted((ROOT / "targets" / "m1v2").glob("[0-9]*.yaml")):

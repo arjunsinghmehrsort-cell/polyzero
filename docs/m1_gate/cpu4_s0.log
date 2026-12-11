@@ -1,0 +1,15 @@
+# python 3.14.4  torch 2.14.1+rocm7.2 threads 4 cuda False  Linux-7.0.0-48-generic-x86_64-with-glibc2.43 
+# cpu AMD Ryzen 9 5950X 16-Core Processor  gpu None  commit 38b43936f1  config 7f893d93aa
+34_candelabra                t2 IoU 0.943 T ID (2nd 39_warrior_statue +0.389) parts 13 tris  324 evals 5432/8000  348.7s
+40_robot                     t3 IoU 0.957 T ID (2nd 26_windmill +0.323) parts 11 tris  196 evals 5047/8000  322.2s
+20_tank                      t3 IoU 0.969 T ID (2nd 18_cartoon_car +0.295) parts 16 tris  280 evals 4200/8000  415.3s
+43_burger                    t1 IoU 0.957 T ID (2nd 25_cottage +0.216) parts 10 tris  500 evals 3390/4000  511.9s  CLOCK refine
+30_potion_bottle             t1 IoU 0.937 T ID (2nd 44_tiered_cake +0.158) parts  8 tris  256 evals 3402/4000  311.5s
+22_palm_tree                 t3 IoU 0.647 - ID (2nd 01_kite_shield_stand +0.206) parts 12 tris  244 evals 3300/4000  248.5s  LOOK
+38_grindstone                t2 IoU 0.850 T ID (2nd 31_amphora +0.144) parts 12 tris  176 evals 3478/4000  189.3s  LOOK
+tier 1: reach 2/2, identified 2/2, mean IoU 0.947, max wall 512s
+tier 2: reach 2/2, identified 2/2, mean IoU 0.897, max wall 349s
+tier 3: reach 2/3, identified 3/3, mean IoU 0.858, max wall 415s
+without the 5 smoke props (not gated): reach 4/4, identified 4/4
+GATE tiers [1, 2]: reach 4/4 (need 4), identified 4/4 (need 4), gate/export failures 0 [], max wall 512s (limit 600) -> INCOMPLETE (no export)
+EXIT 0

@@ -165,3 +165,27 @@ def test_a_failing_gate_zeroes_total_but_keeps_a_ranking(examples):
     r = score(sunk, prog, target, CFG)
     assert any(f.code == "not_grounded" for f in r["failures"])
     assert r["total"] == 0 and r["fitness"] < 0 and r["fitness"] == pytest.approx(r["raw"] - 1)
+
+
+def test_economy_reference_tris(examples):
+    """D39: default (program targets) divides by the target's tris, unchanged; 'tier' by the tier max."""
+    name, prog, parts, target = examples[0]
+    assert target.economy == "target" and target.economy_tris == target.tris
+    tier = Target(parts, prog, CFG, economy="tier")
+    assert tier.economy_tris == CFG["budget_tiers"][prog.budget]["tris"][1]
+    assert score(parts, prog, tier, CFG)["economy"] == pytest.approx(score(parts, prog, target, CFG)["economy"])
+    with pytest.raises(ValueError):
+        Target(parts, prog, CFG, economy="true")
+
+
+def test_tier_economy_ignores_the_true_triangle_count():
+    """A candidate with >= 2x the target's tris (economy 0 by the target) but within the tier max
+    keeps full economy (times the IoU ramp) against a tier-economy Target."""
+    small = program(part("a", [prim(type="cyl", size=(1, 1, 1), segments=6)]), budget="tiny")
+    big = program(part("a", [prim(type="cyl", size=(1, 1, 1), segments=16)]), budget="tiny")
+    ps, pb = build(small, CFG), build(big, CFG)
+    assert sum(len(p.mesh.faces) for p in pb) >= 2 * sum(len(p.mesh.faces) for p in ps)
+    exact = score(pb, big, Target(ps, small, CFG), CFG)
+    tier = score(pb, big, Target(ps, small, CFG, economy="tier"), CFG)
+    assert exact["economy"] == 0.0
+    assert tier["economy"] > 0.5 and tier["iou_orbit"] == exact["iou_orbit"]

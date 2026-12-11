@@ -50,7 +50,12 @@ def _symmetry(sil):
 class Target:
     """A target prop rendered once in its own rig, with everything score() reuses."""
 
-    def __init__(self, parts, program, cfg, dev=None):
+    def __init__(self, parts, program, cfg, dev=None, economy="target"):
+        """economy: "target" divides by the target's true triangle count (program targets, M1.5
+        refine); "tier" by the budget tier's maximum (blind builds, D39: a blind Judge uses only
+        what renders show, image targets have no triangle count)."""
+        if economy not in ("target", "tier"):
+            raise ValueError(f"economy must be 'target' or 'tier', not {economy!r}")
         self.dev = dev or device()
         self.cfg = cfg
         j = cfg["judge"]
@@ -69,6 +74,8 @@ class Target:
         self.mirror = [names.index("orbit_0"), names.index("top")]
         self.ch = self._render(soup, program)
         self.tris = len(soup["verts"])
+        self.economy = economy
+        self.economy_tris = self.tris if economy == "target" else cfg["budget_tiers"][program.budget]["tris"][1]
         sil = self.ch["silhouette"]
         self.sym = _symmetry(sil[self.mirror])
         self.dt = self._distance(sil[self.orbit])
@@ -173,7 +180,7 @@ def score(parts, program, target, cfg, gates="fast", visibility=False):
     values = torch.stack([shape, iou, iou_tb, depth, normal, pull, symmetry, game_iou, palette])
     (shape, iou, iou_tb, depth, normal, pull, symmetry, game_iou, palette) = values.cpu().tolist()
 
-    ratio = len(soup["verts"]) / max(target.tris, 1)
+    ratio = len(soup["verts"]) / max(target.economy_tris, 1)
     economy = float(np.clip((ej["zero_ratio"] - ratio) / (ej["zero_ratio"] - ej["free_ratio"]), 0, 1))
     gate = float(np.clip((iou - target.box_iou) / max(target.threshold - target.box_iou, 1e-9), 0, 1))
     craft = (symmetry + game_iou) / 2  # bevel and grid are None in v0
