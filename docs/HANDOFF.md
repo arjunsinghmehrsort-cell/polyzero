@@ -4,6 +4,35 @@
 **North star (Arjun + Claude's shared plan, Claude's design):** the best untextured, flat-coloured low-poly 3D model maker — better than Claude and every market tool (Meshy, Tripo, …) in this one niche, hard to beat there — running locally on any PC (D29). Judge every change by: does it make the low-poly output better, or keep it running on any PC?
 **Design doc (source of truth):** https://claude.ai/artifact/ENcKRehCa5bUKSQ8quniTt (key parts copied into IMPLEMENTATION.md).
 
+## RESUME HERE (12 Dec, ~00:30, paused: usage limit; Arjun asleep)
+- **Branch wip/m1.8.** The M1.8 builder work (steps 1-2) is uncommitted in the working tree and is also backed up on branch **wip/m1.8-builder-wip** (one commit on top of wip/m1.8). Don't merge it before tag `h1-freeze`.
+- **Done:**
+  - **Step 1, binary cuts.** Necks were added as cut candidates, `cut_candidates` is 12 (6 lost the well), and there is a new `carve.label_sparse`.
+  - **Step 2, oriented prims** (`search/orient.py`, `tests/test_orient.py`). The axis comes back exact; radius is +0.3-0.9 voxel per side; length is at most +1.5 voxels.
+  - **Decomposition speed-up**, same output on 6 of the 7 examples. The well differs because `_wrong` now counts all of a taper > 1 prim (a bug fix; well start .842 -> .879). Barrel went from 15 s to 9.5 s.
+  - **Step 3 (thin split) is not needed.** 1.5-2.4-voxel tilted rods on a box come back as tilted cyls (axis error <= 0.1 deg).
+  - **The 2-spheres test is a strict xfail** (known limit).
+- **The step-1-only GPU run on the 7** (seeds 0-2) is in `.bench_logs/m18_step1_gpu_examples.log`. Everything was PASS up to sword s0 when I paused; check the rest. Steps 1+2 together still need the 7 on GPU seeds 0-2 and CPU-4 seed 0.
+- **H1:** 32 props written to targets/h1/ (untracked; also on the backup branch).
+  - The advisor's freeze review: APPROVE WITH CHANGES. Tier 2 has 5 near-axisymmetric props, against 1 in the 45 (in M1.7 those reached T 5/5, so H1 would be easier).
+  - `orbit_selfsim` and the `axisym` quota (+-1 for t1, +-2 for t2) are committed (bench only). H1 now prints `axisym t2 5 vs 1 MISS` -> SET NOT READY.
+- **Exact next steps:**
+  1. **Swap 2 props.** A fresh writer subagent swaps 2 tier-2 near-axisymmetric props, preferably from h17/h23/h31 (a structural cluster), for props in the same categories, with no arrays if possible.
+     - Keep the quotas that are at their limits: t2 tilted 6, open_frame 7, parts mean <= 6.
+     - Re-run `python -m polyzero.bench.heldout --folder targets/h1 --export --write`.
+     - In targets/h1, run `sha256sum h[0-9]*.yaml difficulty.yaml features.json > MANIFEST.sha256`.
+  2. **The advisor re-checks.**
+  3. **Freeze commit.** Run `git add targets/h1 tests/test_h1.py` only. `git diff --cached --name-only` must list exactly 36 paths. Commit, then tag `h1-freeze`.
+  4. **H1 baseline.**
+     - Run `git worktree add /home/arjun/polyzero-h1 h1-freeze`.
+     - From the worktree root, `/home/arjun/polyzero/.venv/bin/python -c "import polyzero; print(polyzero.__file__)"` must print the worktree path. The editable install points at the main tree.
+     - Then run `POLYZERO_BLENDER=/home/arjun/polyzero/tools/blender/blender <venv python> -m polyzero.bench.m1_gate --set h1 --out out/h1/baseline --export` on GPU, seed 0.
+     - The run header must say commit `h1-freeze`, not dirty, and list bench files only. Copy the JSON and log into docs/m1_gate/.
+  5. **Builder.** Commit the builder code from the working tree, run the steps 1+2 checks on the 7, then the early-stop run on the 45 (D40 numbers).
+  6. **Docs.** Add the IMPLEMENTATION change-log entry for all of the above.
+- **Isolation:** still never open the H1 YAMLs, out/h1_preview or the contact sheets until the M1.8 gate verdict.
+- **Arjun:** the work stays Claude-only (Opus mainly; Sonnet when the limit is low). Arjun pushes with `git push origin main wip/m1.8 wip/m1.8-builder-wip --tags`.
+
 ## Where we started (9 Dec 2026)
 Arjun asked for a small self-evolving AI that builds 3D objects in Blender: low-poly meshes only, flat colours, editable output, better than Claude in this one niche, open source, trainable on his own PC. Design went through 4 critique rounds.
 

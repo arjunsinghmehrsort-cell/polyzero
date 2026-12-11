@@ -98,6 +98,7 @@ features:
   small_colour_share: 0.03       # a used palette colour on < this share of the orbit pixels = a small colour part
   tilt_deg: [9.99, 80.0]         # a part is tilted if a local axis has this world elevation (round prims: z only)
   thin_rel: 0.02                 # a built part is thin if its smallest PCA extent < this x the bounding-sphere diameter
+  axisym_min: 0.90               # near-axisymmetric prop: orbit self-similarity (mean IoU of orbit views 1.. vs view 0) at least this
   quotas:                        # D40(2) held-out set vs the 45, per tier (advisor, 11 Dec); keys '1'/'2' = tier
     tilted: 1                    # +- props with a tilted part
     open_frame: {'1': 0, '2': 1} # +- open-frame props
@@ -105,6 +106,7 @@ features:
     small_colour: {'1': 1, '2': 2}
     small_share_floor: 0.003     # every counted small colour must still be visible
     thin: {'1': 1, '2': 2}
+    axisym: {'1': 1, '2': 2}     # +- near-axisymmetric props (advisor, H1 freeze review 12 Dec)
     box_cyl_points: 10           # box+cyl share of prims, +- percentage points
     parts_mean: [4, 6]
     tris_mean: [150, 220]

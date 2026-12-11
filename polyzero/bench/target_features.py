@@ -12,6 +12,9 @@ Per prop (numbers in config `features:`):
   thin         built parts whose smallest extent along their own principal axes < thin_rel x the bounding-
                sphere diameter
   prims / box_cyl  prim count and how many are box or cyl; parts, tris, budget
+  selfsim      orbit self-similarity: mean silhouette IoU of orbit views 1.. against view 0 at judge.res;
+               a prop with selfsim >= axisym_min is near-axisymmetric (advisor, H1 freeze review: these
+               reached T 5/5 in M1.7, so the share must match the 45's)
 quota_table() compares a set to a reference set (the 45) per tier with the rules in features.quotas.
 """
 import argparse
@@ -94,6 +97,7 @@ def features(program, cfg, parts=None):
     ids = ids.cpu().numpy()
     hit = ids >= 0
     per_view = [holes(hit[v], f["hole_min_px"]) for v in range(orbit)]
+    sims = [(hit[v] & hit[0]).sum() / max((hit[v] | hit[0]).sum(), 1) for v in range(1, orbit)]
     colours = soup["colour"][ids[hit]]
     share = np.bincount(colours, minlength=len(program.palette)) / max(len(colours), 1)
     used = sorted({p.color for p in parts})
@@ -104,7 +108,8 @@ def features(program, cfg, parts=None):
             "small_share_min": round(float(min(share[c] for c in small)), 4) if small else None,
             "thin": _thin(parts, 2 * radius, f["thin_rel"]),
             "prims": len(prims), "box_cyl": sum(t in ("box", "cyl") for t in prims),
-            "parts": len(program.parts), "tris": len(soup["verts"]), "budget": program.budget}
+            "parts": len(program.parts), "tris": len(soup["verts"]), "budget": program.budget,
+            "selfsim": round(float(np.mean(sims)), 4)}
 
 
 def summary(rows, cfg):
@@ -119,6 +124,7 @@ def summary(rows, cfg):
             "small_colour": sum(bool(r["small_colours"]) for r in rows),
             "small_share_min": min((r["small_share_min"] for r in rows if r["small_share_min"] is not None), default=None),
             "thin": sum(bool(r["thin"]) for r in rows),
+            "axisym": sum(r["selfsim"] >= f["axisym_min"] for r in rows),
             "box_cyl_pct": round(100.0 * sum(r["box_cyl"] for r in rows) / max(prims, 1), 1),
             "parts_mean": round(float(np.mean([r["parts"] for r in rows])), 2) if rows else 0,
             "tris_mean": round(float(np.mean([r["tris"] for r in rows])), 1) if rows else 0,
@@ -140,7 +146,7 @@ def quota_table(rows, ref, cfg):
         s = summary([r for r in rows if r["tier"] == t], cfg)
         g = summary([r for r in ref if r["tier"] == t], cfg)
         add("props", t, s["n"], g["n"], "equal", s["n"] == g["n"])
-        for key in ("tilted", "open_frame", "small_colour", "thin"):
+        for key in ("tilted", "open_frame", "small_colour", "thin", "axisym"):
             tol = q[key][str(t)] if isinstance(q[key], dict) else q[key]
             add(key, t, s[key], g[key], f"45 +- {tol}", abs(s[key] - g[key]) <= tol)
         if g["open_frame"]:
@@ -186,7 +192,7 @@ def main(argv=None):
         rows.append(r)
         print(f"{name:26s} t{tier} tilted {len(r['tilted'])} holes {r['hole_views']}v/{r['hole_px']}px "
               f"small {r['small_colours']} thin {len(r['thin'])} box_cyl {r['box_cyl']}/{r['prims']} "
-              f"parts {r['parts']:2d} tris {r['tris']:4d} {r['budget']}", flush=True)
+              f"parts {r['parts']:2d} tris {r['tris']:4d} {r['budget']} selfsim {r['selfsim']:.3f}", flush=True)
     for t in sorted({r["tier"] for r in rows}):
         print(f"tier {t}:", summary([r for r in rows if r["tier"] == t], cfg))
     print("all:", summary(rows, cfg))

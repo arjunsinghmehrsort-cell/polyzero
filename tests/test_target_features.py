@@ -43,3 +43,20 @@ def test_the_45_tilt_counts_per_tier():
     from polyzero.bench.target_features import load_set
     rows = [(t, bool(tilted(p, CFG))) for _, t, p in load_set(ROOT / "targets" / "m1v2", [1, 2])]
     assert [sum(b for t, b in rows if t == k) for k in (1, 2)] == [4, 5]
+
+
+def test_orbit_selfsim_separates_round_from_off_centre_props():
+    from helpers import CFG, part, prim, program, xform
+    from polyzero.bench.target_features import features
+    round_ = features(program(part("c", [prim(type="cyl", size=(0.6, 0.6, 0.8), segments=16)])), CFG)
+    l_shape = features(program(part("a", [prim(size=(1.0, 0.2, 0.3))]),
+                               part("b", [prim(size=(0.2, 0.6, 0.3)), xform(translate=(0.4, 0.4, 0))])), CFG)
+    assert round_["selfsim"] >= CFG["features"]["axisym_min"] > l_shape["selfsim"]
+
+
+def test_the_45_near_axisymmetric_counts_per_tier():
+    """Advisor, H1 freeze review (12 Dec): tier 1 has 4, tier 2 has 1."""
+    from helpers import CFG
+    from polyzero.bench.target_features import features, load_set
+    rows = [(t, features(p, CFG)["selfsim"]) for _, t, p in load_set(ROOT / "targets" / "m1v2", [1, 2])]
+    assert [sum(s >= CFG["features"]["axisym_min"] for t, s in rows if t == k) for k in (1, 2)] == [4, 1]
