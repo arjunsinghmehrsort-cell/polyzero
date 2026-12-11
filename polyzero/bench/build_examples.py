@@ -55,6 +55,10 @@ def main():
             ious.setdefault(name, []).append(s["iou_orbit"])
             tris = sum(len(p.mesh.faces) for p in build(prog, cfg))
             st = " ".join(f"{x['stage']}:{x['evals']}" for x in rep["stages"])
+            clock = [x["stage"] + ("(clock)" if x.get("clock_out") else "") + ("(final-cap)" if x.get("final_out_of_time") else "")
+                     + ("(E-cap)" if x.get("enum_out_of_time") else "") for x in rep["stages"]
+                     if x.get("clock_out") or x.get("final_out_of_time") or x.get("enum_out_of_time")]
+            st += ("  CLOCK " + ",".join(clock)) if clock else ""
             look = "  LOOK(< T+0.03)" if s["iou_orbit"] < T + 0.03 else ""
             floor = cfg["build"]["floors"].get(name) if args.set == "examples" else None
             if floor is not None and s["iou_orbit"] < floor:
