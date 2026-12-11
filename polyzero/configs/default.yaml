@@ -123,6 +123,11 @@ decompose:
   taper_range: [0.1, 3.0]
   segments_by_px: [[3, 4], [6, 6], [12, 8], [24, 12], [1000000, 16]]   # [radius in Judge px below, segments]
 
+# M1.6 compaction pass (search/compact.py, advisor step-5 rule 2)
+compact:
+  tol_vox: 1.0                     # sizes, radii, spacing and mirror positions must agree within this many voxels
+  angle_tol_deg: 3.0               # radial rings: gaps may differ from 360/n by max(this, tol / radius)
+
 # M1.6 palette from target renders (D38, search/palette.py)
 palette:
   max_colours: 8                   # more unique visible colours -> weighted k-means down to this many

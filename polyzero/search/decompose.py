@@ -250,22 +250,27 @@ def segments_for(radius_world, blind, cfg):
     return cfg["decompose"]["segments_by_px"][-1][1]
 
 
-def decompose(occ, grid, blind, cfg):
-    """Occupancy -> list of part dicts (name, color 0, ops: prim + xform translate), largest
-    pieces first, at most the tier's part cap."""
-    cap = cfg["budget_tiers"][blind.budget]["max_parts"]
-    parts = []
-    for i, (_, f) in enumerate(pieces(occ, grid, cfg, cap)):
-        size = f["hi"] - f["lo"]
-        prim = {"type": f["type"], "size": [float(v) for v in size]}
-        if f["type"] in ROUND:
-            prim["segments"] = segments_for(float(size[:2].mean() / 2), blind, cfg)
+def part_ops(f, blind, cfg, translate=True):
+    """A fit -> IR ops: prim (+ segments for round prims), z taper, xform translate (bottom
+    centre; left out when it rounds to zero, the IR refuses a no-op xform)."""
+    size = f["hi"] - f["lo"]
+    prim = {"type": f["type"], "size": [float(v) for v in size]}
+    if f["type"] in ROUND:
+        prim["segments"] = segments_for(float(size[:2].mean() / 2), blind, cfg)
+    ops = [{"prim": prim}]
+    if f["taper"] != 1.0:
+        ops.append({"taper": {"axis": "z", "factor": round(f["taper"], 3)}})  # taper_min keeps it off 1
+    if translate:
         centre = (f["lo"] + f["hi"]) / 2
-        ops = [{"prim": prim}]
-        if f["taper"] != 1.0:
-            ops.append({"taper": {"axis": "z", "factor": round(f["taper"], 3)}})  # taper_min keeps it off 1
         move = [round(float(v), cfg["canonical_decimals"]) + 0.0 for v in (centre[0], centre[1], f["lo"][2])]
-        if any(move):  # the IR refuses an xform that does nothing (after its rounding)
+        if any(move):
             ops.append({"xform": {"translate": move}})
-        parts.append({"name": f"p{i}", "color": 0, "ops": ops})
-    return parts
+    return ops
+
+
+def decompose(occ, grid, blind, cfg, cap=None):
+    """Occupancy -> list of part dicts (name, color 0, ops), largest pieces first, at most `cap`
+    (default: the tier's part cap)."""
+    cap = cap or cfg["budget_tiers"][blind.budget]["max_parts"]
+    return [{"name": f"p{i}", "color": 0, "ops": part_ops(f, blind, cfg)}
+            for i, (_, f) in enumerate(pieces(occ, grid, cfg, cap))]
