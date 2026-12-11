@@ -29,6 +29,7 @@ from ..kernel import build
 from ..render import triangle_soup
 from . import contact_sheet as CS
 from .build_examples import blind_build
+from .colour_iou import colour_iou
 from .m1_targets import gallery, identify
 from .refine_examples import ROOT, environment
 
@@ -122,11 +123,16 @@ def _tiers(folder, names, set_name):
     return yaml.safe_load((folder / "difficulty.yaml").read_text(encoding="utf-8"))
 
 
-def _row(name, tier, prog, s, report, ident, cfg, seen, ident_own=None):
+def _row(name, tier, prog, s, report, ident, cfg, seen, ident_own=None, truth=None):
     ok, _, runner, margin = ident
     clock = [x["stage"] for x in report.get("stages", []) if x.get("clock_out") or x.get("final_out_of_time")
              or x.get("enum_out_of_time")]
     built = build(prog, cfg)
+    extra = {}
+    if truth is not None:  # M1.8 step 0 (report only): per-colour IoU and built/true part ratio
+        ci = colour_iou(build(truth, cfg), truth, built, prog, cfg)
+        extra = {"colour_iou": round(ci["mean"], 4), "colour_iou_worst": round(ci["worst"], 4),
+                 "part_ratio": round(len(prog.parts) / len(truth.parts), 3)}
     return {"name": name, "tier": tier, "budget": prog.budget, "iou": round(s["iou_orbit"], 4),
             "reach": s["iou_orbit"] >= cfg["m1"]["threshold"], "failures": [f.code for f in s["failures"]],
             "identified": bool(ok), "runner_up": runner, "margin": round(margin, 4),
@@ -135,7 +141,7 @@ def _row(name, tier, prog, s, report, ident, cfg, seen, ident_own=None):
             "seconds": round(report.get("seconds", 0.0), 1), "clock": clock,
             "d_ratio": report.get("d_ratio"), "seen_in_smoke": name in seen,
             **({} if ident_own is None else {"identified_own_set": bool(ident_own[0]), "runner_up_own_set": ident_own[2],
-                                              "margin_own_set": round(ident_own[3], 4)})}
+                                              "margin_own_set": round(ident_own[3], 4)}), **extra}
 
 
 def _line(r, T):
@@ -143,6 +149,7 @@ def _line(r, T):
     return (f"{r['name']:28s} t{r['tier']} IoU {r['iou']:.3f} {'T' if r['reach'] else '-'} "
             f"{'ID' if r['identified'] else '--'} (2nd {r['runner_up']} {r['margin']:+.3f}) parts {r['parts']:2d} "
             f"tris {r['tris']:4d} evals {r['evals']}/{r['eval_budget']} {r['seconds']:6.1f}s"
+            + (f" cIoU {r['colour_iou']:.3f} ratio {r['part_ratio']:.2f}" if "colour_iou" in r else "")
             + (f"  CLOCK {','.join(r['clock'])}" if r["clock"] else "")
             + (f"  gates {r['failures']}" if r["failures"] else "")
             + ("" if r.get("export_ok") is not False else "  EXPORT-FAIL") + look)
@@ -208,7 +215,7 @@ def main(argv=None):
             ir.save(prog, out / "progs" / f"{name}.yaml")
         soup = triangle_soup(build(prog, cfg))
         r = _row(name, tiers[name], prog, s, report, identify(soup, gal, name, cfg), cfg, seen,
-                 identify(soup, own, name, cfg) if gal is not own else None)
+                 identify(soup, own, name, cfg) if gal is not own else None, truth)
         if args.export:
             (out / "blend").mkdir(exist_ok=True)
             try:
@@ -227,7 +234,9 @@ def main(argv=None):
     for t in sorted({r["tier"] for r in rows}):
         rs = [r for r in rows if r["tier"] == t]
         print(f"tier {t}: reach {sum(r['reach'] for r in rs)}/{len(rs)}, identified {sum(r['identified'] for r in rs)}/{len(rs)}, "
-              f"mean IoU {sum(r['iou'] for r in rs) / len(rs):.3f}, max wall {max(r['seconds'] for r in rs):.0f}s")
+              f"mean IoU {sum(r['iou'] for r in rs) / len(rs):.3f}, max wall {max(r['seconds'] for r in rs):.0f}s"
+              + (f", mean cIoU {sum(r['colour_iou'] for r in rs) / len(rs):.3f}, mean part ratio "
+                 f"{sum(r['part_ratio'] for r in rs) / len(rs):.2f}" if all("colour_iou" in r for r in rs) else ""))
     unseen = [r for r in rows if r["tier"] in m["gate_tiers"] and not r["seen_in_smoke"]]
     if seen:
         print(f"without the 5 smoke props (not gated): reach {sum(r['reach'] for r in unseen)}/{len(unseen)}, "
