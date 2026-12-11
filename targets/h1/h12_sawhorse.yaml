@@ -1,0 +1,27 @@
+object: sawhorse
+polyir_version: 1
+palette: ["#C89B5E", "#8C6A3F", "#E0C48A"]
+budget: tiny
+parts:
+  - name: beam
+    color: 0
+    ops:
+      - prim: {type: box, size: [1.0, 0.1, 0.08]}
+      - xform: {translate: [0, 0, 0.56]}
+  - name: leg_front
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.06, 0.05, 0.6]}
+      - xform: {rotate: [-15, 0, 0], translate: [0.4, -0.19, 0.0065]}
+  - name: leg_back
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.06, 0.05, 0.6]}
+      - xform: {rotate: [15, 0, 0], translate: [0.4, 0.19, 0.0065]}
+  - name: plank
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.2, 0.8, 0.03]}
+      - xform: {rotate: [0, 0, 8], translate: [-0.15, 0, 0.64]}

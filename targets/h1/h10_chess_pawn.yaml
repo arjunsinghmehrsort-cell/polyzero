@@ -1,0 +1,32 @@
+object: chess_pawn
+polyir_version: 1
+palette: ["#EDE3CF"]
+budget: tiny
+parts:
+  - name: base
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.36, 0.36, 0.08]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+  - name: base_ring
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.28, 0.28, 0.05]}
+      - bevel: {edges: top_ring, width: 0.015, segments: 1}
+      - xform: {translate: [0, 0, 0.08]}
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.22, 0.22, 0.32]}
+      - taper: {axis: z, factor: 0.45}
+      - xform: {translate: [0, 0, 0.13]}
+  - name: collar
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.19, 0.19, 0.04]}
+      - xform: {translate: [0, 0, 0.45]}
+  - name: head
+    color: 0
+    ops:
+      - prim: {type: uvsphere, segments: 10, size: [0.21, 0.21, 0.21]}
+      - xform: {translate: [0, 0, 0.475]}

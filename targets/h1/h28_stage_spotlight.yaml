@@ -1,0 +1,30 @@
+object: stage_spotlight
+polyir_version: 1
+palette: ["#2B2D42", "#4A4F5C", "#FFF1A8"]
+budget: tiny
+parts:
+  - name: base
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.5, 0.5, 0.06]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+  - name: pole
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.05, 0.05, 1.0]}
+      - xform: {translate: [0, 0, 0.06]}
+  - name: mount
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.12, 0.1, 0.1]}
+      - xform: {translate: [0, 0, 1.06]}
+  - name: lamp
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.26, 0.26, 0.5]}
+      - xform: {rotate: [60, 0, 0], translate: [0, 0.2165, 1.165]}
+  - name: lens
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.22, 0.22, 0.04]}
+      - xform: {rotate: [60, 0, 0], translate: [0, -0.2165, 1.415]}

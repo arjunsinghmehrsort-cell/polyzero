@@ -1,0 +1,32 @@
+object: hot_air_balloon
+polyir_version: 1
+palette: ["#C0392B", "#F2C14E", "#8B5A2B", "#3B2A1E"]
+budget: tiny
+parts:
+  - name: basket
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.3, 0.3, 0.28]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+  - name: envelope
+    color: 0
+    ops:
+      - prim: {type: uvsphere, segments: 12, rings: 6, size: [0.7, 0.7, 1.3]}
+      - taper: {axis: z, factor: 1.9}
+      - xform: {translate: [0, 0, 0.6]}
+  - name: band
+    color: 1
+    ops:
+      - prim: {type: torus, segments: 12, minor_segments: 4, thickness: 0.08, size: [1.114, 1.114, 0.08]}
+      - xform: {translate: [0, 0, 1.378]}
+  - name: ropes
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 4, size: [0.016, 0.016, 0.7]}
+      - xform: {rotate: [15.88, 0, 45], translate: [0.14, -0.14, 0.27]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+  - name: burner
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.1, 0.1, 0.1]}
+      - xform: {translate: [0, 0, 0.51]}

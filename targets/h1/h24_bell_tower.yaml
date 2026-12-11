@@ -1,0 +1,38 @@
+object: bell_tower
+polyir_version: 1
+palette: ["#B9A27A", "#8C7A5B", "#A33B3B", "#D4A017", "#3B2A1E"]
+budget: tiny
+parts:
+  - name: tower
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.9, 0.9, 2.2]}
+  - name: ledge
+    color: 1
+    ops:
+      - prim: {type: box, size: [1.04, 1.04, 0.08]}
+      - xform: {translate: [0, 0, 2.2]}
+  - name: pillars
+    color: 0
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.14, 0.14, 0.7]}
+      - xform: {translate: [0.38, -0.38, 2.28]}
+      - array: {mode: linear, count: 2, offset: [0, 0.76, 0]}
+  - name: roof
+    color: 2
+    ops:
+      - prim: {type: cone, segments: 4, size: [1.16, 1.16, 0.8]}
+      - xform: {translate: [0, 0, 2.98]}
+  - name: bell
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.3, 0.3, 0.32]}
+      - taper: {axis: z, factor: 0.5}
+      - bevel: {edges: bottom_ring, width: 0.02, segments: 1}
+      - xform: {translate: [0, 0, 2.66]}
+  - name: door
+    color: 4
+    ops:
+      - prim: {type: box, size: [0.28, 0.09, 0.5]}
+      - xform: {translate: [0, -0.495, 0]}

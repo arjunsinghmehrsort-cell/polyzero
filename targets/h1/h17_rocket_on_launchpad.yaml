@@ -1,0 +1,32 @@
+object: rocket_on_launchpad
+polyir_version: 1
+palette: ["#5C6378", "#F2F2F2", "#C0392B", "#6EC6F0"]
+budget: tiny
+parts:
+  - name: pad
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [1.4, 1.4, 0.16]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+  - name: body
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.44, 0.44, 1.5]}
+      - xform: {translate: [0, 0, 0.16]}
+  - name: nose
+    color: 2
+    ops:
+      - prim: {type: cone, segments: 10, size: [0.44, 0.44, 0.55]}
+      - xform: {translate: [0, 0, 1.66]}
+  - name: fins
+    color: 2
+    ops:
+      - prim: {type: wedge, size: [0.05, 0.3, 0.5]}
+      - xform: {translate: [0, -0.37, 0.16]}
+      - array: {mode: radial, count: 4, axis: z, angle: 360}
+  - name: window
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.14, 0.14, 0.02]}
+      - xform: {rotate: [90, 0, 0], translate: [0, -0.22, 1.05]}
+      - array: {mode: linear, count: 2, offset: [0, 0, 0.3]}

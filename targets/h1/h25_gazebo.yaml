@@ -1,0 +1,36 @@
+object: gazebo
+polyir_version: 1
+palette: ["#EDE6D6", "#8B5A2B", "#4E7F5A", "#C9A227"]
+budget: tiny
+parts:
+  - name: floor
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 6, size: [2.0, 1.732, 0.2]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+  - name: step
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.6, 0.3, 0.1]}
+      - xform: {translate: [0, -0.986, 0]}
+  - name: posts
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.1, 0.1, 1.5]}
+      - xform: {translate: [0.425, -0.736, 0.2]}
+      - array: {mode: radial, count: 6, axis: z, angle: 360}
+  - name: eave
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 6, size: [2.2, 1.905, 0.08]}
+      - xform: {translate: [0, 0, 1.7]}
+  - name: roof
+    color: 2
+    ops:
+      - prim: {type: cone, segments: 6, size: [2.3, 1.992, 1.0]}
+      - xform: {translate: [0, 0, 1.78]}
+  - name: finial
+    color: 3
+    ops:
+      - prim: {type: uvsphere, segments: 6, size: [0.18, 0.18, 0.18]}
+      - xform: {translate: [0, 0, 2.73]}

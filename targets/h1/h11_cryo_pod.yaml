@@ -1,0 +1,38 @@
+object: cryo_pod
+polyir_version: 1
+palette: ["#D7DEE6", "#3B4252", "#5FD3F3", "#F25F5C"]
+budget: tiny
+parts:
+  - name: base
+    color: 1
+    ops:
+      - prim: {type: box, size: [1.2, 0.8, 0.14]}
+      - bevel: {edges: top_ring, width: 0.04, segments: 1}
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.64, 0.64, 1.6]}
+      - bevel: {edges: top_ring, width: 0.12, segments: 2}
+      - xform: {translate: [0, 0, 0.14]}
+  - name: window
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.22, 0.03, 0.95]}
+      - xform: {translate: [0, -0.335, 0.5]}
+  - name: cap
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.36, 0.36, 0.08]}
+      - xform: {translate: [0, 0, 1.74]}
+  - name: light
+    color: 3
+    ops:
+      - prim: {type: uvsphere, segments: 6, size: [0.14, 0.14, 0.1]}
+      - xform: {translate: [0, 0, 1.81]}
+  - name: tank
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.2, 0.2, 0.85]}
+      - bevel: {edges: top_ring, width: 0.05, segments: 1}
+      - xform: {translate: [0.42, 0, 0.14]}

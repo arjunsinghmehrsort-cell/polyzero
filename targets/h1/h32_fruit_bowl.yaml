@@ -1,0 +1,38 @@
+object: fruit_bowl
+polyir_version: 1
+palette: ["#D8D2C4", "#C0392B", "#F39C12", "#C9A23A", "#4E8F4E"]
+budget: tiny
+parts:
+  - name: foot
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.18, 0.18, 0.04]}
+  - name: bowl
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 12, size: [0.3, 0.3, 0.12]}
+      - taper: {axis: z, factor: 1.9}
+      - xform: {translate: [0, 0, 0.04]}
+  - name: apples
+    color: 1
+    ops:
+      - prim: {type: uvsphere, segments: 8, size: [0.13, 0.13, 0.12]}
+      - xform: {translate: [0, -0.17, 0.16]}
+      - array: {mode: radial, count: 3, axis: z, angle: 360}
+  - name: oranges
+    color: 2
+    ops:
+      - prim: {type: uvsphere, segments: 8, size: [0.12, 0.12, 0.12]}
+      - xform: {translate: [0.1472, -0.085, 0.16]}
+      - array: {mode: radial, count: 3, axis: z, angle: 360}
+  - name: pineapple
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.13, 0.13, 0.2]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+      - xform: {translate: [0, 0, 0.16]}
+  - name: crown
+    color: 4
+    ops:
+      - prim: {type: cone, segments: 5, size: [0.14, 0.14, 0.16]}
+      - xform: {translate: [0, 0, 0.36]}

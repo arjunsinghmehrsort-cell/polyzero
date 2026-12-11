@@ -1,10 +1,13 @@
 """M1.6 proposals in voxel space (D38(4)): split an occupancy into prim-shaped pieces, no renders.
 
 Best-first, within the tier's part cap: start from the 6-connected components; a piece may be cut
-into slabs along x, y or z (z only for a whole component, `z_first`) wherever its cross-section
-(voxel count or the other two extents) changes by more than `decompose.jump` against the slab so
-far, each slab split into its own blobs; the cut that removes the most wrong voxels (prims XOR
-occupancy) per extra piece is made next, until the cap or `min_gain`. Each
+ONCE at a slab boundary along x, y or z (z only for a whole component, `z_first`): a boundary is
+where the cross-section (voxel count or the other two extents) changes by more than
+`decompose.jump` against the slab so far; the `cut_candidates` biggest jumps per axis are tried,
+each side split into its own blobs. The cut that removes the most wrong voxels (prims XOR
+occupancy) per extra piece is made next, until the cap or `min_gain` (M1.8 step 1, advisor: the
+old all-slabs-at-once cut was coarsened to fit the room, which merged the big bodies (cake tiers,
+snowman spheres) and left open frames as one piece). Each
 piece gets the prim (box, cyl, cone, uvsphere; z axis) with the best voxel IoU, sized by trimmed
 extents, minus the measured hull overshoot on exposed faces (not on cut faces). Segments for round
 prims come from the radius in Judge pixels (D36: stage E cannot fix segments from noisy states,
@@ -12,7 +15,8 @@ so the start must be sensible).
 """
 import numpy as np
 
-from .carve import components
+from . import orient as O
+from .carve import components, label_sparse
 
 ROUND = ("cyl", "cone", "uvsphere")
 ALL_EXPOSED = np.ones((3, 2), bool)  # [axis][low side, high side]
@@ -38,6 +42,44 @@ def _inside(kind, lo, hi, pts, taper=1.0):
     raise ValueError(kind)
 
 
+def _inside_all(kinds, lo, hi, pts, taper=1.0):
+    """{kind: _inside(kind, lo, hi, pts, taper)} with the shared terms computed once."""
+    c = (lo + hi) / 2
+    inz = (pts[:, 2] >= lo[2]) & (pts[:, 2] <= hi[2])
+    t = np.clip((pts[:, 2] - lo[2]) / max(hi[2] - lo[2], 1e-9), 0, 1)
+    scale = 1 + (taper - 1) * t
+    r = np.maximum((hi - lo) / 2, 1e-9)[None, :] * np.stack([scale, scale, np.ones_like(scale)], 1)
+    out = {}
+    if "box" in kinds:
+        out["box"] = inz & np.all(np.abs(pts[:, :2] - c[:2]) <= r[:, :2], axis=1)
+    if set(kinds) - {"box"}:
+        q = ((pts[:, 0] - c[0]) / r[:, 0]) ** 2 + ((pts[:, 1] - c[1]) / r[:, 1]) ** 2
+        for kind in kinds:
+            if kind == "cyl":
+                out[kind] = inz & (q <= 1)
+            elif kind == "cone":
+                out[kind] = inz & (np.sqrt(q) <= 1 - t)
+            elif kind == "uvsphere":
+                out[kind] = q + ((pts[:, 2] - c[2]) / r[:, 2]) ** 2 <= 1
+            elif kind != "box":
+                raise ValueError(kind)
+    return out
+
+
+def _box(grid, lo, hi):
+    """(_box_index, the world centres of those voxels), the centres from per-axis coordinates (the
+    same arithmetic as Grid.centres, no unravel)."""
+    n = grid.n
+    a = np.clip(np.floor((np.asarray(lo) - grid.centre + grid.half) / grid.size - 0.5).astype(int), 0, n - 1)
+    b = np.clip(np.ceil((np.asarray(hi) - grid.centre + grid.half) / grid.size - 0.5).astype(int), 0, n - 1)
+    ax = [np.arange(a[d], b[d] + 1) for d in range(3)]
+    i, j, k = np.meshgrid(*ax, indexing="ij")
+    near = ((i * n + j) * n + k).reshape(-1)
+    w = [((v.astype(np.float64) + 0.5) * grid.size - grid.half + grid.centre[d]) for d, v in enumerate(ax)]
+    X, Y, Z = np.meshgrid(*w, indexing="ij")
+    return near, np.stack([X.reshape(-1), Y.reshape(-1), Z.reshape(-1)], 1)
+
+
 def _box_index(grid, lo, hi):
     """Flat indices of the voxels whose centres lie in the world box lo..hi (a cropped slice, so
     no full-grid scan)."""
@@ -48,10 +90,9 @@ def _box_index(grid, lo, hi):
     return ((i * n + j) * n + k).reshape(-1)
 
 
-def _extents(blob, grid, cfg, exposed):
-    """Hull-sized voxel-span box of a blob (trimmed on exposed faces)."""
+def _extents(pts, grid, cfg, exposed):
+    """Hull-sized voxel-span box of a blob's voxel centres `pts` (trimmed on exposed faces)."""
     d = cfg["decompose"]
-    pts = grid.centres(np.flatnonzero(blob))
     h = grid.size / 2
     lo, hi = pts.min(0) - h, pts.max(0) + h
     tlo = np.percentile(pts, d["trim"], axis=0) - h
@@ -101,10 +142,10 @@ def fit(blob, grid, cfg, exposed=ALL_EXPOSED, every=False):
     every=True: every option (type x taper), best first (the residual loop render-scores them)."""
     d = cfg["decompose"]
     exposed = np.asarray(exposed, bool)
-    lo, hi = _extents(blob, grid, cfg, exposed)
+    pts = grid.centres(np.flatnonzero(blob))
+    lo, hi = _extents(pts, grid, cfg, exposed)
     pad = 2 * grid.size
-    near = _box_index(grid, lo - pad, hi + pad)
-    cand = grid.centres(near)
+    near, cand = _box(grid, lo - pad, hi + pad)
     mine = blob[near]
     outside = int(blob.sum() - mine.sum())  # blob voxels beyond the padded box are misses for every prim
     f = _taper_factor(blob, grid, cfg)
@@ -116,64 +157,89 @@ def fit(blob, grid, cfg, exposed=ALL_EXPOSED, every=False):
         blo = np.array([c[0] - bottom_half[0], c[1] - bottom_half[1], lo[2]])
         bhi = np.array([c[0] + bottom_half[0], c[1] + bottom_half[1], hi[2]])
         options += [(kind, f, blo, bhi) for kind in d["taper_prims"]]
-    found = []
+    found, groups = [], {}
     for kind, taper, plo, phi in options:
-        occ = _inside(kind, plo, phi, cand, taper)
+        groups.setdefault((taper, tuple(plo), tuple(phi)), []).append(kind)
+    masks = {key: _inside_all(kinds, np.array(key[1]), np.array(key[2]), cand, key[0]) for key, kinds in groups.items()}
+    for kind, taper, plo, phi in options:
+        occ = masks[(taper, tuple(plo), tuple(phi))][kind]
         union = (occ | mine).sum() + outside
         iou = (occ & mine).sum() / union if union else 0.0
-        f = {"type": kind, "rlo": plo, "rhi": phi, "taper": taper, "iou": float(iou)}
+        f = {"type": kind, "rlo": plo, "rhi": phi, "taper": taper, "iou": float(iou), "vox": near[occ]}
         f["lo"], f["hi"] = _shave(plo, phi, grid, cfg, exposed)
         found.append(f)
-    found.sort(key=lambda f: -f["iou"])  # stable: ties keep the option order
+    found += _oriented(blob, pts, grid, cfg, pad)
+    found.sort(key=lambda f: -f["iou"])  # stable: ties keep the option order (upright first)
     return found if every else found[0]
 
 
-def slabs(blob, grid, cfg, axis=2, coarse=1.0):
-    """Cut a blob (bool over the grid) into slabs along `axis` -> list of (mask, (low exposed,
-    high exposed)); a slab end is not exposed when it is a cut against the next slab."""
+def _oriented(blob, pts, grid, cfg, pad):
+    """M1.8 step 2: rod / disc prims along the blob's principal axis (orient.py), scored like the
+    upright options (hull-sized prim vs the blob, voxel IoU), shaved in the local frame."""
+    o = cfg["orient"]
+    out = []
+    total = int(blob.sum())
+    for kinds, r in O.frames(pts, cfg):
+        origin = pts.mean(0)
+        q = O.to_local(pts, r, origin)
+        lo, hi = q.min(0) - grid.size / 2, q.max(0) + grid.size / 2
+        wlo, whi = O.world_box(r, origin, lo, hi)
+        near, cand = _box(grid, wlo - pad, whi + pad)
+        cand = O.to_local(cand, r, origin)
+        mine = blob[near]
+        outside = total - int(mine.sum())
+        cut = np.minimum(np.asarray(o["bias_vox"], float) * grid.size, (hi - lo) * (1 - cfg["decompose"]["thin_keep"]) / 2)
+        masks = _inside_all(kinds, lo, hi, cand)
+        for kind in kinds:
+            occ = masks[kind]
+            union = (occ | mine).sum() + outside
+            out.append({"type": kind, "rlo": lo, "rhi": hi, "taper": 1.0, "iou": float((occ & mine).sum() / union) if union else 0.0,
+                        "R": r, "origin": origin, "wlo": wlo, "whi": whi, "lo": lo + cut, "hi": hi - cut, "vox": near[occ]})
+    return out
+
+
+def cuts(coord, axis, cfg):
+    """Candidate single cuts of a blob given as (m, 3) voxel coordinates: the layers along `axis`
+    where a new slab would start (cross-section jump, as above; slabs >= `min_slab` layers) and the
+    necks (local minima of the cross-section), the `cut_candidates` biggest relative changes first.
+    -> list of layer values (high side starts there)."""
     d = cfg["decompose"]
-    n, jump, floor = grid.n, d["jump"] * coarse, d["min_jump_vox"] * coarse
-    vol = np.moveaxis(blob.reshape(n, n, n), axis, 2)
-    layers = [k for k in range(n) if vol[:, :, k].any()]
-    out, current, ref = [], [], None
-    for k in layers:
-        a, b = np.nonzero(vol[:, :, k])
-        s = np.array([len(a), np.ptp(a) + 1, np.ptp(b) + 1], float)
-        # a jump must be large relative AND absolute (count: floor voxels per unit of the width)
-        big = np.abs(s - ref) > np.maximum(jump * ref, floor * np.array([max(ref[1], ref[2]), 1, 1])) if ref is not None else None
-        gap = ref is not None and k != current[-1] + 1
-        if gap or (ref is not None and len(current) >= d["min_slab"] and big.any()):
-            out.append(current)
-            current, ref = [], None
-        current.append(k)
-        ref = s if ref is None else (ref * (len(current) - 1) + s) / len(current)
-    if current:
-        out.append(current)
-    masks = []
-    for i, ks in enumerate(out):
-        m = np.zeros_like(vol)
-        m[:, :, ks] = vol[:, :, ks]
-        below = i > 0 and out[i - 1][-1] == ks[0] - 1
-        above = i + 1 < len(out) and out[i + 1][0] == ks[-1] + 1
-        masks.append((np.moveaxis(m, 2, axis).reshape(-1), (not below, not above)))
-    return masks
-
-
-def _split(blob, exposed, grid, cfg, axis, room=None):
-    """Pieces of a blob cut along one axis -> list of (mask, exposed). With `room`, cuts are made
-    coarser (jump x 1.5 per try) until the pieces fit in the room left under the part cap."""
-    coarse = 1.0
-    while True:
-        out = []
-        for slab, (low, high) in slabs(blob, grid, cfg, axis, coarse):
-            labels = components(slab, grid.n, cfg["decompose"]["min_voxels"])
-            for b in range(1, labels.max() + 1):
-                e = exposed.copy()
-                e[axis] = (exposed[axis, 0] and low, exposed[axis, 1] and high)  # a cut face is never exposed
-                out.append((labels == b, e))
-        if room is None or len(out) <= room or coarse > 30:
-            return out
-        coarse *= 1.5
+    k = coord[:, axis]
+    o = [a for a in range(3) if a != axis]
+    order = np.argsort(k, kind="stable")
+    ks, start, count = np.unique(k[order], return_index=True, return_counts=True)
+    if len(ks) < 2 * d["min_slab"]:
+        return []
+    a, b = coord[order][:, o[0]], coord[order][:, o[1]]
+    ext_a = np.maximum.reduceat(a, start) - np.minimum.reduceat(a, start) + 1
+    ext_b = np.maximum.reduceat(b, start) - np.minimum.reduceat(b, start) + 1
+    stats = np.stack([count, ext_a, ext_b], 1).astype(float)
+    found, ref, size = [], None, 0
+    for layer, s in zip(ks, stats):
+        if ref is not None and size >= d["min_slab"]:
+            floor = d["min_jump_vox"] * np.array([max(ref[1], ref[2]), 1, 1])
+            jump = np.abs(s - ref)
+            if (jump > np.maximum(d["jump"] * ref, floor)).any():
+                found.append((float((jump / np.maximum(ref, 1)).max()), int(layer)))
+                ref, size = None, 0
+        size += 1
+        ref = s if ref is None else (ref * (size - 1) + s) / size
+    # necks: layers where the cross-section (voxel count) is a local minimum, at least `jump` below the
+    # largest layer on each side within `neck_window` layers (two stacked spheres meet at a neck, not at
+    # a jump); both cut positions around the neck are offered
+    w = d["neck_window"]
+    for i in range(1, len(ks) - 1):
+        c = count[i]
+        if c > count[i - 1] or c > count[i + 1] or (c == count[i - 1] and c == count[i + 1]):
+            continue
+        low, high = count[max(0, i - w):i].max(), count[i + 1:i + 1 + w].max()
+        depth = min(low, high) / max(c, 1) - 1
+        if depth > d["jump"]:
+            found += [(float(depth), int(ks[i])), (float(depth), int(ks[i]) + 1)]
+    found = list({layer: (s, layer) for s, layer in sorted(found)}.values())  # one entry per layer, best score
+    found = [f for f in found if f[1] - ks[0] >= d["min_slab"] and ks[-1] + 1 - f[1] >= d["min_slab"]]
+    found.sort(key=lambda f: (-f[0], f[1]))
+    return [layer for _, layer in found[:d["cut_candidates"]]]
 
 
 def _wrong(blob, fits, grid):
@@ -181,17 +247,26 @@ def _wrong(blob, fits, grid):
     the prims), i.e. |union of prims XOR blob|."""
     pred = np.zeros(grid.n ** 3, bool)
     for f in fits:  # hull-sized prims against the hull: like for like
+        if "vox" in f:  # the voxels inside the hull-sized prim, kept by fit()
+            pred[f["vox"]] = True
+            continue
+        if "R" in f:  # oriented (M1.8 step 2): test in its local frame
+            near = _box_index(grid, f["wlo"] - grid.size, f["whi"] + grid.size)
+            pred[near] |= _inside(f["type"], f["rlo"], f["rhi"], O.to_local(grid.centres(near), f["R"], f["origin"]), f["taper"])
+            continue
         near = _box_index(grid, f["rlo"] - grid.size, f["rhi"] + grid.size)
         pred[near] |= _inside(f["type"], f["rlo"], f["rhi"], grid.centres(near), f["taper"])
     return int((pred ^ blob).sum())
 
 
 class _Node:
-    """One piece: its voxels, exposed faces, fit, wrong-voxel count, and its best split (lazy)."""
+    """One piece: its voxels (sorted flat indices), exposed faces, fit, wrong-voxel count, and its
+    best single cut (lazy)."""
 
-    def __init__(self, blob, exposed, depth, grid, cfg):
-        self.idx = np.flatnonzero(blob).astype(np.int32)  # not the n^3 mask (D29: many nodes)
-        self.n3, self.exposed, self.depth = blob.size, np.asarray(exposed, bool), depth
+    def __init__(self, idx, exposed, depth, grid, cfg):
+        self.idx = np.asarray(idx, np.int64)  # not the n^3 mask (D29: many nodes)
+        self.n3, self.exposed, self.depth = grid.n ** 3, np.asarray(exposed, bool), depth
+        blob = self.blob
         self.fit = fit(blob, grid, cfg, self.exposed)
         self.wrong = _wrong(blob, [self.fit], grid)
         self.count = len(self.idx)
@@ -204,23 +279,36 @@ class _Node:
         return mask
 
     def best_split(self, grid, cfg, room=None):
-        """-> (gain in wrong voxels, children) of the best single-axis cut, or (0, None)."""
+        """-> (gain in wrong voxels, children) of the best single cut (most wrong voxels removed per
+        extra piece, at most `room` children), or (0, None)."""
         if self._split is not None and room is not None and self._split[1] is not None \
                 and len(self._split[1]) > room:
-            self._split = None  # the cached cut no longer fits under the part cap: recut coarser
+            self._split = None  # the cached cut no longer fits under the part cap: look again
         if self._split is None:
             d = cfg["decompose"]
             self._split = (0, None)
             if self.depth < d["max_depth"] and self.count >= 2 * d["min_voxels"]:
+                n = grid.n
+                coord = np.stack(np.unravel_index(self.idx, (n, n, n)), 1)
+                blob, best = self.blob, 0.0
                 axes = (2,) if self.depth == 0 and d["z_first"] else (2, 0, 1)
                 for axis in axes:
-                    parts = _split(self.blob, self.exposed, grid, cfg, axis, room)
-                    if len(parts) < 2:
-                        continue
-                    kids = [_Node(m, e, self.depth + 1, grid, cfg) for m, e in parts]
-                    gain = self.wrong - _wrong(self.blob, [k.fit for k in kids], grid)
-                    if gain > self._split[0]:
-                        self._split = (gain, kids)
+                    for layer in cuts(coord, axis, cfg):
+                        low = coord[:, axis] < layer
+                        spec = []
+                        for side, sel in ((0, low), (1, ~low)):
+                            sub = self.idx[sel]
+                            lab = label_sparse(sub, n, d["min_voxels"])
+                            for b in range(1, lab.max() + 1 if len(lab) else 1):
+                                e = self.exposed.copy()
+                                e[axis] = (self.exposed[axis, 0], False) if side == 0 else (False, self.exposed[axis, 1])
+                                spec.append((sub[lab == b], e))  # a cut face is never exposed
+                        if len(spec) < 2 or (room is not None and len(spec) > room):
+                            continue
+                        kids = [_Node(i, e, self.depth + 1, grid, cfg) for i, e in spec]
+                        gain = self.wrong - _wrong(blob, [k.fit for k in kids], grid)
+                        if gain > 0 and gain / (len(kids) - 1) > best:
+                            best, self._split = gain / (len(kids) - 1), (gain, kids)
         return self._split
 
 
@@ -231,7 +319,7 @@ def pieces(occ, grid, cfg, cap):
     -> list of (voxel count, fit), largest first."""
     d = cfg["decompose"]
     labels = components(occ, grid.n, d["min_voxels"])
-    nodes = [_Node(labels == k, ALL_EXPOSED, 0, grid, cfg) for k in range(1, labels.max() + 1)]
+    nodes = [_Node(np.flatnonzero(labels == k), ALL_EXPOSED, 0, grid, cfg) for k in range(1, labels.max() + 1)]
     nodes = nodes[:cap]
     floor = d["min_gain"] * max(int(occ.sum()), 1)
     while True:
@@ -268,6 +356,8 @@ def part_ops(f, blind, cfg, translate=True):
     if f["type"] in ROUND:
         prim["segments"] = segments_for(float(size[:2].mean() / 2), blind, cfg)
     ops = [{"prim": prim}]
+    if "R" in f:  # oriented (M1.8 step 2): one xform carries the rotation and the base position
+        return ops + [{"xform": O.xform_of(f["R"], f["origin"], f["lo"], f["hi"], cfg["canonical_decimals"])}]
     if f["taper"] != 1.0:
         ops.append({"taper": {"axis": "z", "factor": round(f["taper"], 3)}})  # taper_min keeps it off 1
     if translate:

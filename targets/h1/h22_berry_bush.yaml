@@ -1,0 +1,31 @@
+object: berry_bush
+polyir_version: 1
+palette: ["#2F6B34", "#3E8E41", "#B0233A"]
+budget: tiny
+parts:
+  - name: main
+    color: 1
+    ops:
+      - prim: {type: uvsphere, segments: 10, size: [0.9, 0.9, 0.62]}
+  - name: clump_left
+    color: 0
+    ops:
+      - prim: {type: icosphere, subdiv: 1, size: [0.5, 0.5, 0.42]}
+      - xform: {translate: [-0.66, 0, 0]}
+  - name: clump_right
+    color: 0
+    ops:
+      - prim: {type: icosphere, subdiv: 1, size: [0.42, 0.42, 0.36]}
+      - xform: {translate: [0.5016, -0.3644, 0]}
+  - name: berries
+    color: 2
+    ops:
+      - prim: {type: uvsphere, segments: 6, size: [0.08, 0.08, 0.08]}
+      - xform: {translate: [0.475, 0, 0.27]}
+      - array: {mode: radial, count: 5, axis: z, angle: 360}
+  - name: berries_top
+    color: 2
+    ops:
+      - prim: {type: uvsphere, segments: 6, size: [0.08, 0.08, 0.08]}
+      - xform: {translate: [0.2334, 0.1696, 0.5403]}
+      - array: {mode: radial, count: 5, axis: z, angle: 360}

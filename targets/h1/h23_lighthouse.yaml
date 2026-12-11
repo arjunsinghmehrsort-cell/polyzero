@@ -1,0 +1,43 @@
+object: lighthouse
+polyir_version: 1
+palette: ["#7A7A7A", "#F2F2F2", "#C0392B", "#3A3F4A", "#F7D046"]
+budget: tiny
+parts:
+  - name: rock
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [1.1, 1.1, 0.3]}
+      - bevel: {edges: top_ring, width: 0.06, segments: 1}
+  - name: tower_low
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.7, 0.7, 0.9]}
+      - taper: {axis: z, factor: 0.857143}
+      - xform: {translate: [0, 0, 0.3]}
+  - name: tower_mid
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.6, 0.6, 0.8]}
+      - taper: {axis: z, factor: 0.833333}
+      - xform: {translate: [0, 0, 1.2]}
+  - name: tower_high
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.5, 0.5, 0.7]}
+      - taper: {axis: z, factor: 0.8}
+      - xform: {translate: [0, 0, 2.0]}
+  - name: gallery
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.66, 0.66, 0.1]}
+      - xform: {translate: [0, 0, 2.7]}
+  - name: lantern
+    color: 4
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.24, 0.24, 0.28]}
+      - xform: {translate: [0, 0, 2.8]}
+  - name: roof
+    color: 2
+    ops:
+      - prim: {type: cone, segments: 8, size: [0.42, 0.42, 0.3]}
+      - xform: {translate: [0, 0, 3.08]}

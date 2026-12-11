@@ -64,3 +64,39 @@ def test_spike_builds_every_example_above_its_floor_within_the_part_cap(name):
     cap = CFG["budget_tiers"][ir.load(ROOT / "examples" / f"{name}.yaml").budget]["max_parts"]
     assert len(guess.parts) <= cap
     assert iou >= max(GO, MEASURED[name] - 0.03), (name, iou)
+
+
+def proposals_at(cap, *parts):
+    prog = program(*parts, budget="tiny")
+    built = build(prog, CFG)
+    target = Target(built, prog, CFG)
+    blind = BlindTarget(target, prog.budget, renders(built, prog, target, CFG, CFG["carve"]["res"]))
+    grid = C.Grid(blind.centre, blind.half, CFG["carve"]["grid"])
+    return decompose(C.target_hull(blind, grid, CFG), grid, blind, CFG, cap=cap), grid
+
+
+def test_stacked_tiers_stay_separate_under_a_tight_cap():
+    """M1.8 step 1 (advisor): the old all-slabs cut was coarsened to fit the room and merged the
+    tiers into one tapered cyl while the candles stayed separate."""
+    tiers = [part(f"t{i}", [prim("cyl", (2 * r, 2 * r, 0.25), segments=16)] + ([xform(translate=(0, 0, 0.25 * i))] if i else []))
+             for i, r in enumerate((0.6, 0.45, 0.3))]
+    candles = part("c", [prim("cyl", (0.05, 0.05, 0.15), segments=6), xform(translate=(0.2, 0, 0.75)),
+                         {"array": {"mode": "radial", "count": 6, "axis": "z", "angle": 360}}])
+    found, grid = proposals_at(9, *tiers, candles)
+    radii = sorted(op["prim"]["size"][0] / 2 for p in found for op in p["ops"][:1]
+                   if op["prim"]["type"] == "cyl" and op["prim"]["size"][0] > 0.3)
+    assert len(radii) >= 3 and all(abs(a - b) <= grid.size for a, b in zip(radii[-3:], (0.3, 0.45, 0.6))), radii
+
+
+@pytest.mark.xfail(strict=True, reason="known limit (M1.8 step 1): the greedy wrong-voxel cut prefers z 0.817 to the neck at 0.77 and the sphere cap is sliced (uvsphere + 3 slices; the old cuts gave 9 cyl slices); no sphere-cap fit yet")
+def test_two_stacked_spheres_come_back_as_two_spheres():
+    found, _ = proposals_at(9, part("low", [prim("uvsphere", (0.8, 0.8, 0.8), segments=12)]),
+                            part("up", [prim("uvsphere", (0.5, 0.5, 0.5), segments=12), xform(translate=(0, 0, 0.7))]))
+    assert [p["ops"][0]["prim"]["type"] for p in found].count("uvsphere") >= 2, found
+
+
+def test_a_slab_on_four_posts_is_at_least_five_pieces():
+    found, _ = proposals_at(9, part("top", [prim("box", (1.0, 0.6, 0.06)), xform(translate=(0, 0, 0.7))]),
+                            part("post", [prim("box", (0.06, 0.06, 0.7)), xform(translate=(0.45, 0.25, 0))], mirror="x"),
+                            part("post2", [prim("box", (0.06, 0.06, 0.7)), xform(translate=(0.45, -0.25, 0))], mirror="x"))
+    assert len(found) >= 5, found

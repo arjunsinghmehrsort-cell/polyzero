@@ -1,0 +1,31 @@
+object: gravestone
+polyir_version: 1
+palette: ["#8A8D91", "#6E7073", "#6B4F2E", "#5E8C3A"]
+budget: tiny
+parts:
+  - name: plinth
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.7, 0.36, 0.12]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+  - name: slab
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.5, 0.14, 0.6]}
+      - xform: {rotate: [-12, 0, 0], translate: [0, 0.02, 0.12]}
+  - name: arch
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 12, size: [0.5, 0.5, 0.14]}
+      - xform: {rotate: [90, 0, 0], translate: [0, 0.07, 0]}
+      - xform: {rotate: [-12, 0, 0], translate: [0, 0.1447, 0.7069]}
+  - name: mound
+    color: 2
+    ops:
+      - prim: {type: uvsphere, segments: 8, size: [0.55, 0.9, 0.2]}
+      - xform: {translate: [0, -0.6, 0]}
+  - name: moss
+    color: 3
+    ops:
+      - prim: {type: icosphere, subdiv: 1, size: [0.16, 0.12, 0.07]}
+      - xform: {translate: [0.25, -0.1, 0.12]}

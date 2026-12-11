@@ -1,0 +1,43 @@
+object: hover_bike
+polyir_version: 1
+palette: ["#2E86AB", "#2B2D42", "#6EC6F0", "#C8CDD3"]
+budget: tiny
+parts:
+  - name: hull
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.4, 1.2, 0.26]}
+      - xform: {translate: [0, 0, 0.3]}
+  - name: nose
+    color: 0
+    ops:
+      - prim: {type: wedge, size: [0.4, 0.4, 0.26]}
+      - xform: {translate: [0, -0.8, 0.3]}
+  - name: seat
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.3, 0.45, 0.08]}
+      - xform: {translate: [0, 0.15, 0.56]}
+  - name: engine
+    color: 3
+    mirror: x
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.22, 0.22, 0.7]}
+      - xform: {rotate: [90, 0, 0], translate: [0.31, 0.45, 0.43]}
+  - name: glow
+    color: 2
+    mirror: x
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.16, 0.16, 0.045]}
+      - xform: {rotate: [-90, 0, 0], translate: [0.31, 0.45, 0.43]}
+  - name: handlebar
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.5, 0.05, 0.05]}
+      - xform: {translate: [0, -0.45, 0.56]}
+  - name: feet
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.28, 0.1, 0.3]}
+      - xform: {translate: [0, -0.35, 0]}
+      - array: {mode: linear, count: 2, offset: [0, 0.7, 0]}

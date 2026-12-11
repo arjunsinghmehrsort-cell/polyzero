@@ -1,0 +1,35 @@
+object: wall_sconce_torch
+polyir_version: 1
+palette: ["#8A8D91", "#3B3F47", "#6B4226", "#E8590C"]
+budget: tiny
+parts:
+  - name: wall
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.7, 0.24, 1.2]}
+  - name: wall_top
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.36, 0.24, 0.22]}
+      - xform: {translate: [-0.17, 0, 1.2]}
+  - name: bracket
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.05, 0.26, 0.05]}
+      - xform: {translate: [0, -0.25, 0.8]}
+  - name: cup
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.1, 0.1, 0.08]}
+      - taper: {axis: z, factor: 1.4}
+      - xform: {translate: [0, -0.4, 0.78]}
+  - name: torch
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.05, 0.05, 0.4]}
+      - xform: {rotate: [20, 0, 0], translate: [0, -0.3345, 0.64]}
+  - name: flame
+    color: 3
+    ops:
+      - prim: {type: cone, segments: 5, size: [0.14, 0.14, 0.22]}
+      - xform: {translate: [0, -0.4713, 1.0]}
