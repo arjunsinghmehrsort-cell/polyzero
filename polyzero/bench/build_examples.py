@@ -44,7 +44,7 @@ def main():
     if args.set == "m1v2":
         import yaml
         folder = ROOT / "targets" / "m1v2"
-        tier = yaml.safe_load((folder / "difficulty.yaml").read_text())
+        tier = yaml.safe_load((folder / "difficulty.yaml").read_text(encoding="utf-8"))
         names = args.names or [n for n in sorted(tier) if tier[n] == 1][:args.tier1]
     passed = total = 0
     T = cfg["m1"]["threshold"]

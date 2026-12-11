@@ -202,6 +202,7 @@ M2 procedural generators (3 categories) + imitation policy · M3 MCTS + self-pla
 
 ---
 ## 9. Change log (what Claude changed)
+- 2026-12-11: machine rebooted mid-regression (scratchpad logs lost; results already in this log). Bench logs now go to `.bench_logs/` (git-ignored). Arjun asked for a Windows run guide: `docs/WINDOWS_RUN.md` (setup, CPU/CUDA torch, tests, blind builds with expected Linux numbers, report template). `difficulty.yaml` read as UTF-8 (Windows default codepage).
 - 2026-12-11 (M1.6 step 7c, m1v2 smoke, report only, GPU seed 0, first 5 tier-1 targets): **5/5 ≥ T**; kite_shield_stand .973, pillory_stocks .982 (3 mirror merges), coat_rack .892, oak_tree .943, saguaro .949; quality 4/5 ≥ 0.90, 2/5 ≥ 0.95. Evals 3034–3394/4000, 104–180 s. These targets were never used to tune M1.6. Bench fix: `--save` creates its folder (first smoke run crashed on save after target 1).
 - 2026-12-11 (M1.6 step 7b, CPU only, 4 threads, seeds 0–2): **GATE 21/21**, identical to CPU-16 run for run (same IoU, evals, parts), no CLOCK flags. Wall 77–577 s (well s2 slowest; ~1.15–1.25× CPU-16). **Gate total 63/63 (GPU + CPU16 + CPU4).**
 - 2026-12-11 (M1.6 step 7a, CPU only, 16 threads, seeds 0–2): **GATE 21/21**, quality 21/21 ≥ 0.90, 15/21 ≥ 0.95, **no stage ended on the clock** (no CLOCK flags). Results match GPU run for run (same eval counts; only well s0 0.915 vs 0.916, s0 evals 4811 vs 4810): the eval budgets removed the clock dependence (D37/D38 goal). Wall 74–497 s (well s2 slowest).
