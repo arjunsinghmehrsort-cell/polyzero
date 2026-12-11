@@ -138,6 +138,39 @@ def recolour(program, blind, cfg, pal):
     return _program(parts, pal, program.budget)
 
 
+def _alternatives(prim):
+    """Other prim types for the same box (thin parts are box/cyl coin-flips in voxels)."""
+    out = []
+    if prim["type"] != "box":
+        out.append({"type": "box", "size": prim["size"]})
+    if prim["type"] != "cyl":
+        out.append({"type": "cyl", "size": prim["size"], "segments": max(prim.get("segments", 8), 6)})
+    elif prim.get("segments", 8) < 8:
+        out.append(dict(prim, segments=8))
+    return out
+
+
+def retype(prog, cur, judge, blind, cfg, pal, report):
+    """After the refine: per part (largest first), try the alternative prim types at the refined
+    size, 1 eval each; keep the best only if the search fitness rises."""
+    if cur is None:
+        return prog, cur
+    for p in sorted(_parts(prog), key=lambda q: -_volume(q)):
+        k = next(i for i, op in enumerate(p["ops"]) if "prim" in op)
+        best = None
+        for alt in _alternatives(p["ops"][k]["prim"]):
+            q = dict(p, ops=[dict(op) for op in p["ops"]])
+            q["ops"][k] = {"prim": alt}
+            trial = _program([q if r["name"] == p["name"] else r for r in _parts(prog)], pal, prog.budget)
+            c = judge.evaluate(trial)
+            if c is not None and c.fitness > (best[1].fitness if best else cur.fitness) + cfg["refine"]["enum"]["min_gain"]:
+                best = (trial, c)
+        if best is not None:
+            prog, cur = best
+            report.setdefault("retyped", []).append(p["name"])
+    return prog, cur
+
+
 def _volume(part):
     size = next(op["prim"]["size"] for op in part["ops"] if "prim" in op)
     return float(np.prod(size))
@@ -210,6 +243,7 @@ def build_from_target(blind, judge, cfg, seed=0):
     cur = judge.evaluate(prog)
     stage("refine", e0, {"iou": r.iou, "passed": r.passed, "out_of_evals": r.out_of_evals})
     e0 = judge.evals
+    prog, cur = retype(prog, cur, judge, blind, cfg, pal, report)
     for p in sorted(_parts(prog), key=_volume):
         if len(prog.parts) <= 1:
             break
@@ -265,8 +299,10 @@ def build_from_target(blind, judge, cfg, seed=0):
 
     # 6 final: the reserved share (D28/D37 final + stage E)
     e0 = judge.evals
-    n = max(share["final"] // 2, 50)  # half for the search, the rest is stage E's bounded polishes
-    r = judge.refine(prog, seed + 1, max_evals=n, p_evals=b["p_evals"][tier], seconds=clock(share["final"]), enum=True)
+    ec = cfg["refine"]["enum"]
+    e_cost = ec["max_polish"] * ec["evals"] * ec["passes"]  # stage E's own bound
+    n = max(total - judge.evals - e_cost, share["final"] // 2, 50)  # all unspent evals, >= the reserve
+    r = judge.refine(prog, seed + 1, max_evals=n, p_evals=b["p_evals"][tier], seconds=clock(n + e_cost), enum=True)
     prog = recolour(ir.from_dict(r.program), blind, cfg, pal)
     stage("final", e0, {"iou": r.iou, "passed": r.passed, "out_of_evals": r.out_of_evals})
     report.update(evals=judge.evals, seconds=time.perf_counter() - began, budget=total, share=share)

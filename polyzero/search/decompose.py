@@ -128,11 +128,11 @@ def fit(blob, grid, cfg, exposed=ALL_EXPOSED, every=False):
     return found if every else found[0]
 
 
-def slabs(blob, grid, cfg, axis=2):
+def slabs(blob, grid, cfg, axis=2, coarse=1.0):
     """Cut a blob (bool over the grid) into slabs along `axis` -> list of (mask, (low exposed,
     high exposed)); a slab end is not exposed when it is a cut against the next slab."""
     d = cfg["decompose"]
-    n, jump, floor = grid.n, d["jump"], d["min_jump_vox"]
+    n, jump, floor = grid.n, d["jump"] * coarse, d["min_jump_vox"] * coarse
     vol = np.moveaxis(blob.reshape(n, n, n), axis, 2)
     layers = [k for k in range(n) if vol[:, :, k].any()]
     out, current, ref = [], [], None
@@ -159,16 +159,21 @@ def slabs(blob, grid, cfg, axis=2):
     return masks
 
 
-def _split(blob, exposed, grid, cfg, axis):
-    """Pieces of a blob cut along one axis -> list of (mask, exposed)."""
-    out = []
-    for slab, (low, high) in slabs(blob, grid, cfg, axis):
-        labels = components(slab, grid.n, cfg["decompose"]["min_voxels"])
-        for b in range(1, labels.max() + 1):
-            e = exposed.copy()
-            e[axis] = (exposed[axis, 0] and low, exposed[axis, 1] and high)  # a cut face is never exposed
-            out.append((labels == b, e))
-    return out
+def _split(blob, exposed, grid, cfg, axis, room=None):
+    """Pieces of a blob cut along one axis -> list of (mask, exposed). With `room`, cuts are made
+    coarser (jump x 1.5 per try) until the pieces fit in the room left under the part cap."""
+    coarse = 1.0
+    while True:
+        out = []
+        for slab, (low, high) in slabs(blob, grid, cfg, axis, coarse):
+            labels = components(slab, grid.n, cfg["decompose"]["min_voxels"])
+            for b in range(1, labels.max() + 1):
+                e = exposed.copy()
+                e[axis] = (exposed[axis, 0] and low, exposed[axis, 1] and high)  # a cut face is never exposed
+                out.append((labels == b, e))
+        if room is None or len(out) <= room or coarse > 30:
+            return out
+        coarse *= 1.5
 
 
 def _wrong(blob, fits, grid):
@@ -198,15 +203,18 @@ class _Node:
         mask[self.idx] = True
         return mask
 
-    def best_split(self, grid, cfg):
+    def best_split(self, grid, cfg, room=None):
         """-> (gain in wrong voxels, children) of the best single-axis cut, or (0, None)."""
+        if self._split is not None and room is not None and self._split[1] is not None \
+                and len(self._split[1]) > room:
+            self._split = None  # the cached cut no longer fits under the part cap: recut coarser
         if self._split is None:
             d = cfg["decompose"]
             self._split = (0, None)
             if self.depth < d["max_depth"] and self.count >= 2 * d["min_voxels"]:
                 axes = (2,) if self.depth == 0 and d["z_first"] else (2, 0, 1)
                 for axis in axes:
-                    parts = _split(self.blob, self.exposed, grid, cfg, axis)
+                    parts = _split(self.blob, self.exposed, grid, cfg, axis, room)
                     if len(parts) < 2:
                         continue
                     kids = [_Node(m, e, self.depth + 1, grid, cfg) for m, e in parts]
@@ -229,7 +237,7 @@ def pieces(occ, grid, cfg, cap):
     while True:
         best, best_rate = None, 0.0
         for i, node in enumerate(nodes):
-            gain, kids = node.best_split(grid, cfg)
+            gain, kids = node.best_split(grid, cfg, cap - len(nodes) + 1)
             if kids is None or len(nodes) - 1 + len(kids) > cap or gain < floor:
                 continue
             rate = gain / (len(kids) - 1)
@@ -237,7 +245,7 @@ def pieces(occ, grid, cfg, cap):
                 best, best_rate = i, rate
         if best is None:
             break
-        nodes = nodes[:best] + nodes[best].best_split(grid, cfg)[1] + nodes[best + 1:]
+        nodes = nodes[:best] + nodes[best].best_split(grid, cfg, cap - len(nodes) + 1)[1] + nodes[best + 1:]
     out = [(n.count, n.fit) for n in nodes]
     out.sort(key=lambda p: -p[0])
     return out
