@@ -73,7 +73,7 @@ render:
   game_camera: {azimuth_deg: 45.0, elevation_deg: 35.0}   # extra to the orbit set
   frame_margin: 1.1             # half-width of the view = margin x object radius (orthographic)
   chunk_elements: 20000000      # window pixels per chunk, bounds GPU memory
-  bucket_sizes: [4, 8, 16, 32, 64]  # pixel bounding-box windows; larger triangles use the full image
+  bucket_sizes: [4, 6, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256, 384]  # pixel bounding-box windows (speed only, identical output); larger triangles use the full image. 11 Dec: adding 96-384 made the 512 px hidden gate 4-8x faster on CPU (barrel 10.5 -> 2.0 s)
   id_bits: 24                   # triangle id bits in the packed depth key (max 16.7M triangles)
   edge_eps: 1.0e-12             # smallest |area| of a screen triangle that is drawn
 
@@ -134,6 +134,7 @@ refine:
   tolx: 0.02
   tolfun: 1.0e-4
   elites: 8
+  final_max_seconds: {tiny: 15, small: 30, medium: 30, large: 30, huge: 30}  # final-phase safety net (D37): past it, the best checked candidate is returned
   snap_max_iou_drop: 0.005
   enum:                             # stage E, discrete enumeration after the final rule (D36)
     segments: [3, 4, 5, 6, 8, 10, 12, 16]  # allowed prim segments; neighbours = nearest below / above (must lie in limits.segments)

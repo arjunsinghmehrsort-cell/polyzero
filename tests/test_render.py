@@ -79,3 +79,15 @@ def test_silhouette_matches_blender_workbench(name):
     theirs = blender_silhouettes([ir.canonical(program, CFG)], views, 128, CFG)[0]
     iou = (ours & theirs).sum(axis=(1, 2)) / (ours | theirs).sum(axis=(1, 2))
     assert iou.min() >= 0.98, dict(zip((v["name"] for v in views), iou.round(4)))
+
+
+def test_bucket_sizes_must_be_strictly_increasing():
+    """An unsorted list would silently drop triangles (the `size > low_size` filter, D37)."""
+    import copy
+    soup = triangle_soup(build(ir.load(Path(__file__).parent.parent / "examples" / "crate.yaml"), CFG))
+    views = camera_rig(CFG, *frame(soup["verts"].reshape(-1, 3)))
+    for bad in ([4, 16, 8], [4, 4, 8], [0, 8], [4.0, 8], [True, 8]):
+        cfg = copy.deepcopy(CFG)
+        cfg["render"]["bucket_sizes"] = bad
+        with pytest.raises(ValueError):
+            rasterise(soup, views, 64, cfg, torch.device("cpu"))
