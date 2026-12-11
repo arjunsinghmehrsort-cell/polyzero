@@ -15,6 +15,8 @@ Run 11 Dec 2026 by Claude Code on Arjun's Windows side of the dual-boot PC, bran
 - **`tests/test_targets.py::test_manifest_matches_files`**: `AssertionError: 01_kite_shield_stand.yaml changed after the manifest was frozen` (`7536b0c4…` expected, `2f7989ea…` found). Cause: Git for Windows ships `core.autocrlf=true` (system gitconfig), so every file is checked out with CRLF endings and the bytes change. Converted back to LF, the file hashes to exactly the manifest value `7536b0c4…`. Fix ideas (not applied): a `.gitattributes` line such as `targets/** -text` or `* text=auto eol=lf`, or hash the file with `\r\n` → `\n`, or clone with `git clone -c core.autocrlf=false`.
 - **`tests/test_render.py::test_silhouette_matches_blender_workbench[barrel|well|watchtower]`**: `FileNotFoundError: [WinError 2] The system cannot find the file specified` from `subprocess` in `blender_silhouettes`. Cause: Blender is not installed, and unlike `tests/test_blender.py` (which has `skipif(not run.blender_path(CFG).exists())`), this test has no skip guard, so it fails instead of skipping. It would fail the same way on any PC without Blender. On Windows the default path `tools/blender/blender` also lacks `.exe`.
 
+**Fixed in b553d0e + the next commit (11 Dec, advisor-approved):** `.gitattributes` (`* text=auto eol=lf`) keeps LF on Windows, so the byte manifest holds; the test now names a CRLF-only mismatch. A shared `needs_blender` skip guard covers the render-parity tests, and `blender_path` finds `blender.exe` on Windows. Clones made before the fix need the re-checkout in WINDOWS_RUN.md §2.
+
 ## 4. Builds (step 5, 4 threads, `OMP_NUM_THREADS=4`)
 | Example | Windows | Linux (CPU 4) |
 |---|---|---|
@@ -29,6 +31,8 @@ Run 11 Dec 2026 by Claude Code on Arjun's Windows side of the dual-boot PC, bran
 - The Blender comparison tests don't skip without Blender (above). The default Blender path has no `.exe`.
 - pip warned during the editable install: "folders in your working directory with the same name as your package may take precedence during imports". It's harmless here because the folder *is* the package.
 - Nothing else: paths, the UTF-8 read of `difficulty.yaml`, `--save out\win` and the threads flag all worked.
+
+**Fixed:** both problems above (see §3). The pip warning needs nothing.
 
 ## 6. Not run
 - Step 5: street_lamp, sword, table, watchtower and well at seed 0, so no `GATE n/7` line.

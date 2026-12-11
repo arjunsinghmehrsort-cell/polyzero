@@ -17,7 +17,12 @@ class BlenderError(RuntimeError):
 
 
 def blender_path(cfg) -> Path:
-    return Path(os.environ.get("POLYZERO_BLENDER") or ROOT / cfg["blender"]["path"])
+    path = Path(os.environ.get("POLYZERO_BLENDER") or ROOT / cfg["blender"]["path"])
+    if os.name == "nt" and not path.exists():  # Windows: tools/blender/blender -> blender.exe
+        exe = path.with_name(path.name + ".exe")
+        if exe.exists():
+            return exe
+    return path
 
 
 def run_blender(script, args, cfg) -> str:

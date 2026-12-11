@@ -27,6 +27,15 @@ git switch wip/m1.6
 ```
 (After the M1.6 advisor PASS the work moves to `main`; then use `git switch main`.)
 
+**A clone made before the `.gitattributes` fix (commit b553d0e) has CRLF line endings** and fails `test_manifest_matches_files`. Pull, then check out again. This throws away uncommitted edits, so commit or stash them first (the ignored `out\` and `.venv` folders are kept):
+```powershell
+git pull
+git rm --cached -r . -q
+git reset --hard
+git ls-files --eol targets/m1v2 | findstr crlf
+```
+The last command must print nothing. New clones need none of this.
+
 ## 3. Make the Python environment
 ```powershell
 py -3.12 -m venv .venv
@@ -53,7 +62,7 @@ Check:
 ```powershell
 .venv\Scripts\python -m pytest -q -p no:warnings
 ```
-- Expected on Linux: about 400 pass. Blender tests are skipped when Blender is not installed (that is fine).
+- Expected: 0 failures. Without Blender the Blender tests (`test_blender.py` and the 3 Workbench silhouette tests in `test_render.py`) are skipped (that is fine); the skip reason shows the path that was looked for. Blender is found at `tools\blender\blender.exe` or through `POLYZERO_BLENDER`.
 - Some tests are slow on a CPU (minutes). Report the last summary line and any failures with their error text.
 
 ## 5. Build models from pictures (the M1.6 blind builder)

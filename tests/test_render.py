@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 import torch
 
-from helpers import CFG
+from helpers import CFG, needs_blender
 from polyzero import ir
 from polyzero.kernel import build
 from polyzero.render import camera_rig, channels, frame, rasterise, triangle_soup
@@ -68,6 +68,7 @@ def test_channels_are_consistent():
     assert ch["silhouette"][top].float().mean() > 0.05
 
 
+@needs_blender
 @pytest.mark.parametrize("name", ["barrel", "well", "watchtower"])
 def test_silhouette_matches_blender_workbench(name):
     from polyzero.blender.run import blender_silhouettes
