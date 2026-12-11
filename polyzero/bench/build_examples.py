@@ -8,11 +8,11 @@ from ..judge.blind import BlindTarget, renders
 from ..judge.soft import Target, score
 from ..kernel import build
 from ..search.add import SealedJudge, build_from_target
-from .refine_examples import ROOT
+from .refine_examples import ROOT, environment
 
 
-def run(name, seed, cfg):
-    truth = ir.load(ROOT / "examples" / f"{name}.yaml")
+def run(name, seed, cfg, folder=None):
+    truth = ir.load((folder or ROOT / "examples") / f"{name}.yaml")
     parts = build(truth, cfg)
     target = Target(parts, truth, cfg)
     blind = BlindTarget(target, truth.budget, renders(parts, truth, target, cfg, cfg["carve"]["res"]))
@@ -28,20 +28,37 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0])
     ap.add_argument("--names", nargs="+")
     ap.add_argument("--save")
+    ap.add_argument("--set", choices=["examples", "m1v2"], default="examples",
+                    help="m1v2: the report-only smoke set (D38(10)); see --tier1")
+    ap.add_argument("--tier1", type=int, default=5, help="with --set m1v2: the first N tier-1 targets")
+    ap.add_argument("--threads", type=int, help="torch.set_num_threads (CPU runs: also CUDA_VISIBLE_DEVICES= OMP_NUM_THREADS=n)")
     args = ap.parse_args()
+    if args.threads:
+        import torch
+        torch.set_num_threads(args.threads)
+    print(environment(), flush=True)
     cfg = load_config()
-    names = args.names or sorted(p.stem for p in (ROOT / "examples").glob("*.yaml"))
+    folder = ROOT / "examples"
+    names = args.names or sorted(p.stem for p in folder.glob("*.yaml"))
+    if args.set == "m1v2":
+        import yaml
+        folder = ROOT / "targets" / "m1v2"
+        tier = yaml.safe_load((folder / "difficulty.yaml").read_text())
+        names = args.names or [n for n in sorted(tier) if tier[n] == 1][:args.tier1]
     passed = total = 0
     T = cfg["m1"]["threshold"]
     ious, rows = {}, []
     for name in names:
         for seed in args.seeds:
-            prog, s, ok, rep = run(name, seed, cfg)
+            prog, s, ok, rep = run(name, seed, cfg, folder)
             passed, total = passed + ok, total + 1
             ious.setdefault(name, []).append(s["iou_orbit"])
             tris = sum(len(p.mesh.faces) for p in build(prog, cfg))
             st = " ".join(f"{x['stage']}:{x['evals']}" for x in rep["stages"])
             look = "  LOOK(< T+0.03)" if s["iou_orbit"] < T + 0.03 else ""
+            floor = cfg["build"]["floors"].get(name) if args.set == "examples" else None
+            if floor is not None and s["iou_orbit"] < floor:
+                look += f"  BELOW-FLOOR({floor})"
             print(f"{name:12s} s{seed} IoU {s['iou_orbit']:.3f} {'PASS' if ok else 'FAIL'}{look} parts {len(prog.parts):2d} faces {tris:4d} "
                   f"evals {rep['evals']:5d}/{rep['budget']} {rep['seconds']:6.1f}s  merges {rep['merges']} pruned {len(rep['pruned'])} "
                   f"added {len(rep['added'])}  [{st}]" + ("" if not s["failures"] else f"  gates {[f.code for f in s['failures']]}"),

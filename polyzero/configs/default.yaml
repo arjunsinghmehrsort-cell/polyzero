@@ -139,6 +139,7 @@ build:
   residual_polish: 2               # best candidates polished (new part only)
   polish_evals: 60                 # CMA-ES evals per new-part polish
   polish_sigma: 0.3
+  floors: {barrel: 0.936, crate: 0.968, street_lamp: 0.880, sword: 0.950, table: 0.950, watchtower: 0.940, well: 0.873}  # regression floors = step-6 GPU min (seeds 0-2) - 0.03 (advisor); bench prints BELOW-FLOOR
 
 # M1.6 compaction pass (search/compact.py, advisor step-5 rule 2)
 compact:
