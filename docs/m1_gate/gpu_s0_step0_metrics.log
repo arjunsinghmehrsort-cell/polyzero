@@ -1,0 +1,52 @@
+# python 3.14.4  torch 2.14.1+rocm7.2 threads 16 cuda True  Linux-7.0.0-48-generic-x86_64-with-glibc2.43 
+# cpu AMD Ryzen 9 5950X 16-Core Processor  gpu AMD Radeon RX 9060 XT  commit a9991e57d0  config 9aac41185d
+01_kite_shield_stand         t1 IoU 0.974 T ID (2nd 03_armour_stand +0.451) parts  9 tris  108 evals 3037/4000  123.9s cIoU 0.641 ratio 2.25
+02_horned_helmet             t2 IoU 0.875 T -- (2nd 25_cottage -0.356) parts  6 tris  174 evals 3394/4000  114.5s cIoU 0.289 ratio 2.00  LOOK
+04_spear_rack                t2 IoU 0.629 - ID (2nd 36_axe_in_stump +0.150) parts  5 tris   92 evals 2703/4000   64.3s cIoU 0.314 ratio 1.00  LOOK
+05_throne                    t2 IoU 0.964 T ID (2nd 30_potion_bottle +0.322) parts  7 tris  120 evals 3163/4000  107.1s cIoU 0.842 ratio 1.40
+06_pillory_stocks            t1 IoU 0.988 T ID (2nd 27_arch_gate +0.587) parts  6 tris  116 evals 3036/4000  104.1s cIoU 0.958 ratio 1.50
+07_cauldron_tripod           t2 IoU 0.970 T ID (2nd 31_amphora +0.438) parts  7 tris  216 evals 3288/4000  128.6s cIoU 0.865 ratio 2.33
+09_four_poster_bed           t2 IoU 0.753 - ID (2nd 43_burger +0.163) parts 11 tris  144 evals 3842/4000  101.2s cIoU 0.506 ratio 1.38  LOOK
+11_coat_rack                 t1 IoU 0.914 T ID (2nd 33_standing_torch +0.550) parts 11 tris  246 evals 3604/4000  146.3s cIoU 0.642 ratio 2.20
+12_satellite_dish            t2 IoU 0.875 T ID (2nd 31_amphora +0.239) parts 12 tris  320 evals 3610/4000  168.4s cIoU 0.784 ratio 2.40  LOOK
+14_defence_turret            t2 IoU 0.941 T ID (2nd 25_cottage +0.246) parts  7 tris  152 evals 3286/4000  133.0s cIoU 0.786 ratio 1.40
+17_rowboat                   t2 IoU 0.896 T ID (2nd 37_wheelbarrow +0.010) parts  4 tris  156 evals 2843/4000   77.4s cIoU 0.287 ratio 1.00  LOOK
+18_cartoon_car               t2 IoU 0.942 T ID (2nd 20_tank +0.209) parts  9 tris  120 evals 3280/4000  113.6s cIoU 0.642 ratio 1.50
+21_oak_tree                  t1 IoU 0.928 T ID (2nd 31_amphora +0.334) parts  6 tris  296 evals 3177/4000  149.8s cIoU 0.558 ratio 1.50
+23_saguaro                   t1 IoU 0.943 T ID (2nd 40_robot +0.308) parts  8 tris  168 evals 3280/4000  117.5s cIoU 0.467 ratio 1.33
+24_crystal_cluster           t1 IoU 0.824 - ID (2nd 36_axe_in_stump +0.093) parts 11 tris  192 evals 3707/4000  125.1s cIoU 0.405 ratio 1.83  LOOK
+25_cottage                   t2 IoU 0.949 T ID (2nd 43_burger +0.224) parts 12 tris  176 evals 3284/4000  146.8s cIoU 0.576 ratio 2.00
+27_arch_gate                 t2 IoU 0.994 T ID (2nd 28_market_stall +0.514) parts  5 tris   96 evals 2455/4000   66.3s cIoU 0.749 ratio 1.67
+28_market_stall              t2 IoU 0.752 - ID (2nd 31_amphora +0.060) parts  4 tris   54 evals 2317/4000   52.4s cIoU 0.506 ratio 0.80  LOOK
+29_treasure_chest            t2 IoU 0.972 T ID (2nd 25_cottage +0.249) parts  8 tris  132 evals 3165/4000  109.1s cIoU 0.542 ratio 1.60
+30_potion_bottle             t1 IoU 0.937 T ID (2nd 44_tiered_cake +0.158) parts  8 tris  256 evals 3402/4000  182.4s cIoU 0.512 ratio 2.67
+31_amphora                   t2 IoU 0.902 T ID (2nd 30_potion_bottle +0.185) parts  9 tris  352 evals 2988/4000  143.1s cIoU 0.549 ratio 2.25
+32_lantern_post              t2 IoU 0.980 T ID (2nd 22_palm_tree +0.567) parts  7 tris  146 evals 3484/4000  115.9s cIoU 0.945 ratio 1.17
+33_standing_torch            t1 IoU 0.936 T ID (2nd 41_scarecrow +0.523) parts  9 tris  180 evals 2660/4000   88.1s cIoU 0.842 ratio 3.00
+34_candelabra                t2 IoU 0.943 T ID (2nd 39_warrior_statue +0.389) parts 13 tris  324 evals 5432/8000  270.9s cIoU 0.712 ratio 1.44
+35_desk_lamp                 t2 IoU 0.804 - ID (2nd 13_tesla_coil +0.474) parts 12 tris  284 evals 3700/4000  128.5s cIoU 0.426 ratio 2.40  LOOK
+36_axe_in_stump              t1 IoU 0.806 - ID (2nd 05_throne +0.234) parts  9 tris  204 evals 3393/4000  149.9s cIoU 0.612 ratio 3.00  LOOK
+38_grindstone                t2 IoU 0.850 T ID (2nd 31_amphora +0.144) parts 12 tris  176 evals 3478/4000   96.5s cIoU 0.665 ratio 2.00  LOOK
+41_scarecrow                 t2 IoU 0.886 T ID (2nd 23_saguaro +0.405) parts  8 tris  140 evals 2770/4000  106.5s cIoU 0.716 ratio 1.14
+42_snowman                   t1 IoU 0.929 T ID (2nd 31_amphora +0.205) parts  5 tris  240 evals 3525/4000  145.4s cIoU 0.456 ratio 0.71
+43_burger                    t1 IoU 0.939 T ID (2nd 25_cottage +0.245) parts 10 tris  492 evals 3500/4000  204.7s cIoU 0.415 ratio 1.67
+44_tiered_cake               t2 IoU 0.972 T ID (2nd 30_potion_bottle +0.204) parts  4 tris  196 evals 2928/4000   99.1s cIoU 0.342 ratio 0.67
+45_drumstick                 t1 IoU 0.936 T ID (2nd 18_cartoon_car +0.058) parts  8 tris  198 evals 2873/4000  102.3s cIoU 0.873 ratio 2.00
+03_armour_stand              t3 IoU 0.932 T ID (2nd 26_windmill +0.346) parts  6 tris  134 evals 3403/4000  110.0s cIoU 0.873 ratio 0.86
+08_catapult                  t3 IoU 0.667 - ID (2nd 45_drumstick +0.074) parts  9 tris  150 evals 3637/4000   96.8s cIoU 0.393 ratio 1.12  LOOK
+10_office_chair              t3 IoU 0.770 - ID (2nd 05_throne +0.157) parts 11 tris  174 evals 3390/4000  101.1s cIoU 0.523 ratio 1.38  LOOK
+13_tesla_coil                t3 IoU 0.944 T ID (2nd 39_warrior_statue +0.209) parts  8 tris  168 evals 3055/4000  102.6s cIoU 0.911 ratio 1.60
+15_quad_drone                t3 IoU 0.714 - ID (2nd 37_wheelbarrow +0.134) parts 11 tris  152 evals 3374/4000  132.1s cIoU 0.281 ratio 1.38  LOOK
+16_hay_cart                  t3 IoU 0.914 T ID (2nd 20_tank +0.308) parts  9 tris  220 evals 2992/4000  109.7s cIoU 0.471 ratio 1.80
+19_space_fighter             t3 IoU 0.858 T ID (2nd 20_tank +0.244) parts  7 tris  182 evals 3289/4000   85.9s cIoU 0.453 ratio 1.17  LOOK
+20_tank                      t3 IoU 0.969 T ID (2nd 18_cartoon_car +0.295) parts 16 tris  280 evals 4200/8000  224.5s cIoU 0.850 ratio 2.67
+22_palm_tree                 t3 IoU 0.647 - ID (2nd 01_kite_shield_stand +0.206) parts 12 tris  244 evals 3300/4000  172.0s cIoU 0.648 ratio 2.00  LOOK
+26_windmill                  t3 IoU 0.973 T ID (2nd 42_snowman +0.286) parts  9 tris  180 evals 3290/4000  125.8s cIoU 0.663 ratio 1.80
+37_wheelbarrow               t3 IoU 0.885 T ID (2nd 18_cartoon_car +0.185) parts 11 tris  200 evals 3423/4000  155.0s cIoU 0.645 ratio 2.20
+39_warrior_statue            t3 IoU 0.967 T ID (2nd 13_tesla_coil +0.288) parts  8 tris  136 evals 3171/4000  110.4s cIoU 0.912 ratio 1.00
+40_robot                     t3 IoU 0.957 T ID (2nd 26_windmill +0.323) parts 11 tris  196 evals 5047/8000  249.0s cIoU 0.791 ratio 1.10
+tier 1: reach 10/12, identified 12/12, mean IoU 0.921, max wall 205s, mean cIoU 0.615, mean part ratio 1.97
+tier 2: reach 16/20, identified 19/20, mean IoU 0.892, max wall 271s, mean cIoU 0.602, mean part ratio 1.58
+tier 3: reach 9/13, identified 13/13, mean IoU 0.861, max wall 249s, mean cIoU 0.647, mean part ratio 1.54
+without the 5 smoke props (not gated): reach 21/27, identified 26/27
+GATE tiers [1, 2]: reach 26/32 (need 26), identified 31/32 (need 29), gate/export failures 0 [], max wall 271s (limit 600) -> INCOMPLETE (no export)
