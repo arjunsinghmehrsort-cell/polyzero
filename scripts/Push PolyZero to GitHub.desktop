@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Push PolyZero to GitHub
+Comment=Opens a terminal and walks you through pushing PolyZero main to GitHub (you log in yourself)
+Path=/home/arjun/polyzero
+Exec=ptyxis -- /home/arjun/polyzero/scripts/push_main.sh
+Icon=utilities-terminal
+Terminal=false
