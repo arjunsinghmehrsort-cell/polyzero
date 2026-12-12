@@ -6,10 +6,10 @@
 
 ## RESUME HERE (12 Dec, Windows session: WSL Ubuntu on this PC + Colab T4 via the Colab MCP bridge)
 - **Branch `wip/m1.8-next`** = `wip/m1.8` + merge of `wip/m1.8-colour` (outline + colour cuts, default "both") + A16 start fix (cherry-pick of `wip/m1.8-startfix`). Worktree in WSL: `~/pz-next`.
-- **Bed regression: cause found + fixed (A16, docs/APPROACHES.md).** The start check dropped the smallest parts on any full-gate failure; the bed's start fails `floating_part` only (~1-voxel carve gaps), so the posts were dropped, the canopy stayed floating and the refine's contact term dragged it down (refine IoU .715 -> .512). Rule: if every start failure is in `build.start_keep_codes` [floating_part], keep the start. Bed CPU-4 s0 .520 -> **.873**.
+- **Bed regression: cause found + fixed (A16, docs/APPROACHES.md).** The start check dropped the smallest parts on any full-gate failure; the bed's start fails `floating_part` only (~1-voxel carve gaps), so the posts were dropped, the canopy stayed floating and the refine's contact term dragged it down (refine IoU .715 -> .512). Rule: if every start failure is in `build.start_keep_codes` [floating_part], keep the start. Bed CPU-4 s0 .520 -> **.873** on A16 alone (base 2379587, no colour merge); on `wip/m1.8-next` (with the merge) **.837**, so the merge costs the bed .036.
 - **Outline-only vs both (7 examples, s0):** shape tie (mean .9689 vs .9691), cIoU both .811 vs .788 -> keep "both" (branch default). Outline-only = CPU-4 WSL, both = GPU (Colab T4).
 - **Device check:** Colab T4 reproduces the gate machine's GPU s0 exactly (33_standing_torch .945 / 2774 evals / 6 parts), ~3x slower. WSL CPU-4 = GPU as before. WSL timing is not the gate machine's: wall times from WSL/Colab are not gate times (600 s rule = native Linux).
-- **A16 affects 25 of the 45 + the well** (first start check floating-only: `docs/m1_8/start_scan_next.json`), so the 45 are being rerun on `wip/m1.8-next` (CPU-4, 6 parallel jobs in WSL, `out/m18_next/cpu4_g*`), compared with `docs/m1_gate/m18_early_gpu_s0.json` (guard: no prop drops > .06).
+- **A16 affects 24 of the 45 + the well** (first start check floating-only: `docs/m1_8/start_scan_next.json`), so the 45 are being rerun on `wip/m1.8-next` (CPU-4, 6 parallel jobs in WSL, `out/m18_next/cpu4_g*`), compared with `docs/m1_gate/m18_early_gpu_s0.json` (guard: no prop drops > .06).
 - **Then:** the 7 examples seeds 0-2 + CPU-4 s0 on `wip/m1.8-next` (Colab GPU s0 running), full pytest, advisor review of A16 + the colour merge, merge into `wip/m1.8`; builder-only prune; the one M1.8 gate run on H1.
 
 ## Earlier resume (12 Dec afternoon) (12 Dec, afternoon: Arjun stopped the session to switch to Windows)
@@ -117,6 +117,7 @@ Plan D40 (advisor, M1.7 gate review). Branch `wip/m1.8` from `main`. In order:
 7. Run `./scripts/push_to_github.sh` to push the M1.5 commit when you want it on GitHub.
 
 ## Last 10 decisions (full list in DECISIONS.md)
+- D42 M1.8: outline + colour cuts on; A16 start rule (floating-only starts kept); guard vs M1.7; cap-lifted CPU = dev numbers only; prune bar; native pre-gate run before H1.
 - D40 Post-gate plan (advisor): burger clock fix, held-out H1 (32 props, frozen), H1 baseline, M1.8 builder structure (rotated prims, colour-aware split, part economy, open frames) with a pre-registered bar; stop before M2.
 - D39 M1.7 gate protocol (pre-registered) + **result: PASS at the boundary** (26/32, 31/32; deviations f–h).
 - D38 M1.6 blind build (advisor PASS 11 Dec, 63/63; deviations recorded).

@@ -165,6 +165,14 @@ def recolour(program, blind, cfg, pal):
     return _program(parts, pal, program.budget)
 
 
+def keep_start(score, keep_codes):
+    """A16 (D42): keep a failing start for the refine to repair iff the full gates ran (score not None),
+    failed, and every failure code is in `keep_codes` (build.start_keep_codes, [floating_part]: the
+    refine's start snap / contact slope repairs gaps). Anything else, or an empty list: the old rule
+    (drop the smallest part)."""
+    return score is not None and bool(score["failures"]) and all(f.code in keep_codes for f in score["failures"])
+
+
 def keep_colour_start(plain, colour, cfg, plain_fails=0, colour_fails=0):
     """M1.8 (b), D41: keep the colour start only if it builds, fails no more full gates than the plain
     start (`*_fails` = full-gate failure counts; colour regions can leave floating pieces, which the
@@ -303,7 +311,7 @@ def build_from_target(blind, judge, cfg, seed=0):
         s = judge.full(prog)
         if s is not None and not s["failures"] or len(prog.parts) <= 1:
             break
-        if s is not None and all(f.code in b["start_keep_codes"] for f in s["failures"]):
+        if keep_start(s, b["start_keep_codes"]):
             report["start_kept"] = sorted({f.code for f in s["failures"]})  # the refine's start snap / contact term repairs these
             break
         parts = sorted(_parts(prog), key=_volume)[1:]
@@ -317,7 +325,7 @@ def build_from_target(blind, judge, cfg, seed=0):
     r = judge.refine(prog, seed, max_evals=max(n, 50), p_evals=b["p_evals"][tier], seconds=clock(max(n, 50)), enum=False)
     prog = recolour(ir.from_dict(r.program), blind, cfg, pal)
     cur = judge.evaluate(prog)
-    stage("refine", e0, {"iou": r.iou, "passed": r.passed, "out_of_evals": r.out_of_evals,
+    stage("refine", e0, {"iou": r.iou, "passed": r.passed, "repaired": r.repaired, "out_of_evals": r.out_of_evals,
                         "clock_out": any(st[0] == "out of time" for st in r.stages) and not r.out_of_evals,
                         "final_out_of_time": r.final_out_of_time, "enum_out_of_time": bool((r.enum_report or {}).get("out_of_time"))})
     e0 = judge.evals

@@ -67,6 +67,12 @@ def main():
                      + ("(E-cap)" if x.get("enum_out_of_time") else "") for x in rep["stages"]
                      if x.get("clock_out") or x.get("final_out_of_time") or x.get("enum_out_of_time")]
             st += ("  CLOCK " + ",".join(clock)) if clock else ""
+            ref = next((x for x in rep["stages"] if x["stage"] == "refine"), {})
+            if rep.get("start_kept"):
+                st += f"  start kept {rep['start_kept']}"
+            if rep.get("start_dropped"):
+                st += f"  start dropped {rep['start_dropped']}"
+            st += f"  refine passed {ref.get('passed')} repaired {ref.get('repaired')}"
             look = "  LOOK(< T+0.03)" if s["iou_orbit"] < T + 0.03 else ""
             truth = ir.load(folder / f"{name}.yaml")
             ci = colour_iou(build(truth, cfg), truth, build(prog, cfg), prog, cfg)  # M1.8 step 0, report only

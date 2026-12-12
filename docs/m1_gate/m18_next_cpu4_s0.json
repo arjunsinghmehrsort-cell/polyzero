@@ -15,7 +15,8 @@
   ],
   "max_drop": "34_candelabra",
   "max_drop_value": -0.0523,
-  "any_clock": []
+  "any_clock": [],
+  "assembled": "Assembled by hand from 8 runs at 2 commits with the same code (2be8a21 code; HEAD 2be8a21 or bba968f): 6 parallel CPU-4 groups (out/m18_next/cpu4_g1-6), an 8-thread rerun of the 11 capped props (rerun_t8; rows kept only if no cap hit), a sequential CPU-4 rerun (rerun_seq4; same rule) and a cap-lifted CPU-4 rerun of burger, tiered cake, market stall (noclock2; IoU/parts/evals from it, identification from the capped run). Each row's 'source' says which. any_clock = [] covers the chosen rows only. Guard baseline per D42 is M1.7 docs/m1_gate/gpu_s0.json (no prop drops > .03); vs the early M1.8 run two props drop > .03 (candelabra, market stall)."
  },
  "props": [
   {

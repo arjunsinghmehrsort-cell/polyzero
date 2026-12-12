@@ -1,0 +1,11 @@
+# 7 examples, GPU seed 0, Colab Tesla T4 (torch 2.14.1+cu130), code wip/m1.8-next 2be8a21 (m1.8 + colour/outline merge + A16), python -m polyzero.bench.build_examples --seeds 0
+# The T4 reproduces the gate machine's GPU exactly (33_standing_torch on 6e419a3: IoU .945 / 2774 evals / 6 parts = docs/m1_gate/m18_early_gpu_s0.log). Wall times are Colab's (~3x the gate machine), not gate times.
+# well is A16-affected (start kept: floating_part); the other 6 are identical to the colour branch da3b7dd GPU s0.
+barrel       s0 IoU 0.979 PASS parts  7 faces   98 evals  2467/4000  626.6s  merges [] pruned 0 added 0  D 1.014  cIoU 0.811 (worst 0.706) part ratio 1.75  [start:1 refine:1220 prune:14 additions:0 final:1232]
+crate        s0 IoU 0.998 PASS parts  4 faces   24 evals  2740/4000  217.2s  merges [] pruned 0 added 0  D 1.024  cIoU 0.982 (worst 0.972) part ratio 1.33  [start:1 refine:1519 prune:8 additions:0 final:1212]
+street_lamp  s0 IoU 0.951 PASS parts  7 faces   54 evals  3245/4000  312.7s  merges [] pruned 2 added 0  D 1.016  cIoU 0.944 (worst 0.942) part ratio 1.40  [start:1 refine:1800 prune:24 additions:0 final:1420]
+sword        s0 IoU 0.976 PASS parts  9 faces   58 evals  2769/4000  225.5s  merges [] pruned 0 added 0  D 1.019  cIoU 0.971 (worst 0.956) part ratio 2.25  [start:1 refine:1526 prune:20 additions:0 final:1222]
+table        s0 IoU 0.982 PASS parts  8 faces   54 evals  2892/4000  300.1s  merges ['mirror'] pruned 0 added 0  D 1.027  cIoU 0.948 (worst 0.927) part ratio 2.00  [start:3 refine:1387 prune:16 additions:268 final:1218]
+watchtower   s0 IoU 0.975 PASS parts  5 faces   56 evals  5662/15000  468.7s  merges [] pruned 0 added 1  D 1.034  cIoU 0.391 (worst 0.000) part ratio 0.62  [start:1 refine:2764 prune:8 additions:402 final:2487]
+well         s0 IoU 0.917 PASS parts 17 faces  152 evals  4306/8000 1063.1s  merges [] pruned 1 added 0  D 1.020  cIoU 0.624 (worst 0.000) part ratio 1.42  [start:1 refine:2130 prune:39 additions:400 final:1736]
+GATE 7/7 pass (IoU >= T = 0.85 and every full gate)
