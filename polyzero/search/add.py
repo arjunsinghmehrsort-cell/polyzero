@@ -27,6 +27,7 @@ from .cmaes import CMAES
 from .compact import compact
 from .decompose import exposure, fit, opened, part_ops, pieces
 from .colour_vox import min_region, voxel_colours
+from .edges import edge_voxels
 from .colour_vox import regions as colour_regions
 from .palette import palette
 from .refine import _Search, refine
@@ -250,8 +251,10 @@ def build_from_target(blind, judge, cfg, seed=0):
     # not always prim-shaped (table: rails + legs), so they can spend the start cap on poor fits.
     start_cap = math.ceil(b["start_cap"] * cap)
 
+    cue = edge_voxels(hull, grid, blind, cfg) if cfg["edges"]["enabled"] else None  # outline cuts
+
     def start(regs, col=None):
-        f_ = [f for _, f in pieces(hull, grid, cfg, start_cap, regs, col)]
+        f_ = [f for _, f in pieces(hull, grid, cfg, start_cap, regs, col, cue)]
         ps = [{"name": f"p{i}", "color": f["colour"], "ops": part_ops(f, blind, cfg)} for i, f in enumerate(f_)]
         p_ = recolour(_program(ps, pal, tier), blind, cfg, pal)
         return f_, p_, judge.evaluate(p_)

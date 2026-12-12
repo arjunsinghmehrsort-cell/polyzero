@@ -183,6 +183,12 @@ colour_vox:            # M1.8 (b): colour regions as an alternative start, kept 
   cut_jump: 0.5        # cuts mode: total-variation distance that makes a colour-boundary cut candidate
   impurity_weight: 1.0 # cuts mode: a seen surface voxel off the piece's majority colour counts as this many wrong voxels
   min_shape_gain: 0.002  # the colour start is kept only if the Judge's shape term beats the plain start by more (crate: +.0005 for 6 parts vs 4 = noise)
+edges:                 # M1.8 outline cuts (search/edges.py, Arjun's idea: outlines, depth, angles; no colour)
+  enabled: true
+  depth_jump_vox: 1.5  # neighbouring pixels whose depths differ by more = an outline (one surface in front of another)
+  crease_deg: 65.0     # neighbouring normals turning by more = a crease (above the 60 deg facets of a 6-segment cyl)
+  frac: 0.3            # a layer whose share of edge voxels among its seen voxels peaks above this = a cut candidate
+  min_layer: 8         # layers with fewer seen voxels are ignored
 orient:
   min_elong: 2.5                 # rod: sqrt(l1/l2) of the voxel PCA at least this -> prim axis along e1
   min_flat: 2.5                  # disc: sqrt(l2/l3) at least this -> prim axis along e3

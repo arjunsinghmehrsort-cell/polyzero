@@ -16,6 +16,7 @@ so the start must be sensible).
 import numpy as np
 
 from . import colour_vox as V
+from .edges import edge_cuts
 from . import orient as O
 from .carve import components, label_sparse
 
@@ -308,12 +309,13 @@ class _Node:
     """One piece: its voxels (sorted flat indices), exposed faces, fit, wrong-voxel count, and its
     best single cut (lazy)."""
 
-    def __init__(self, idx, exposed, depth, grid, cfg, colour=0, whole=True, col=None):
+    def __init__(self, idx, exposed, depth, grid, cfg, colour=0, whole=True, col=None, cue=None):
         self.idx = np.asarray(idx, np.int64)  # not the n^3 mask (D29: many nodes)
         self.n3, self.exposed, self.depth = grid.n ** 3, np.asarray(exposed, bool), depth
         self.colour = colour  # palette index of its colour region (M1.8 (b)); 0 without colours
         self.whole = whole    # a whole occupancy component: `z_first` applies to its first cut
         self.col = col        # (colours, seen) in "cuts" mode (M1.8 (b)), else None
+        self.cue = cue        # (edge, seen) outline voxels (search/edges.py), else None
         self.w_col = cfg["colour_vox"]["impurity_weight"] if col is not None else 0.0
         blob = self.blob
         self.fit = fit(blob, grid, cfg, self.exposed)
@@ -348,6 +350,8 @@ class _Node:
                     layers = cuts(coord, axis, cfg)
                     if self.col is not None:
                         layers = layers + [l for l in colour_cuts(self.idx, coord, axis, self.col, cfg) if l not in layers]
+                    if self.cue is not None:
+                        layers = layers + [l for l in edge_cuts(self.idx, coord, axis, self.cue, cfg) if l not in layers]
                     for layer in layers:
                         low = coord[:, axis] < layer
                         spec = []
@@ -360,7 +364,7 @@ class _Node:
                                 spec.append((sub[lab == b], e))  # a cut face is never exposed
                         if len(spec) < 2 or (room is not None and len(spec) > room):
                             continue
-                        kids = [_Node(i, e, self.depth + 1, grid, cfg, self.colour, col=self.col) for i, e in spec]
+                        kids = [_Node(i, e, self.depth + 1, grid, cfg, self.colour, col=self.col, cue=self.cue) for i, e in spec]
                         gain = self.wrong - _wrong(blob, [k.fit for k in kids], grid) \
                             - self.w_col * sum(impurity(k.idx, self.col) for k in kids)
                         if gain > 0 and gain / (len(kids) - 1) > best:
@@ -368,17 +372,18 @@ class _Node:
         return self._split
 
 
-def pieces(occ, grid, cfg, cap, regions=None, col=None):
+def pieces(occ, grid, cfg, cap, regions=None, col=None, cue=None):
     """Best-first budgeted decomposition of an occupancy: start from its components (or from
     `regions` = colour_vox.regions(...), M1.8 (b)), then keep making the single cut that removes
     the most wrong voxels per extra piece (with `col` = (colours, seen): colour-boundary layers are
-    extra cut candidates and wrong includes `impurity_weight` x colour impurity, M1.8 (b) "cuts"), while it removes at least `min_gain` of the occupancy
+    extra cut candidates and wrong includes `impurity_weight` x colour impurity, M1.8 (b) "cuts";
+    with `cue` = (edge, seen) from search/edges.py: outline layers are extra cut candidates), while it removes at least `min_gain` of the occupancy
     and the piece count stays within `cap`.
     -> list of (voxel count, fit), largest first; each fit carries its region's "colour"."""
     d = cfg["decompose"]
     if regions is None:
         labels = components(occ, grid.n, d["min_voxels"])
-        nodes = [_Node(np.flatnonzero(labels == k), ALL_EXPOSED, 0, grid, cfg, col=col) for k in range(1, labels.max() + 1)]
+        nodes = [_Node(np.flatnonzero(labels == k), ALL_EXPOSED, 0, grid, cfg, col=col, cue=cue) for k in range(1, labels.max() + 1)]
     else:
         nodes = []
         for idx, j in regions:
