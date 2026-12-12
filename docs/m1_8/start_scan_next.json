@@ -1,0 +1,268 @@
+{
+ "barrel": {
+  "codes": [],
+  "affected": false
+ },
+ "crate": {
+  "codes": [],
+  "affected": false
+ },
+ "street_lamp": {
+  "codes": [],
+  "affected": false
+ },
+ "sword": {
+  "codes": [],
+  "affected": false
+ },
+ "table": {
+  "codes": [],
+  "affected": false
+ },
+ "watchtower": {
+  "codes": [
+   "not_grounded"
+  ],
+  "affected": false
+ },
+ "well": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "01_kite_shield_stand": {
+  "codes": [],
+  "affected": false
+ },
+ "02_horned_helmet": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "03_armour_stand": {
+  "codes": [],
+  "affected": false
+ },
+ "04_spear_rack": {
+  "codes": [
+   "floating_part",
+   "sliver"
+  ],
+  "affected": false
+ },
+ "05_throne": {
+  "codes": [],
+  "affected": false
+ },
+ "06_pillory_stocks": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "07_cauldron_tripod": {
+  "codes": [],
+  "affected": false
+ },
+ "08_catapult": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "09_four_poster_bed": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "10_office_chair": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "11_coat_rack": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "12_satellite_dish": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "13_tesla_coil": {
+  "codes": [],
+  "affected": false
+ },
+ "14_defence_turret": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "15_quad_drone": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "16_hay_cart": {
+  "codes": [],
+  "affected": false
+ },
+ "17_rowboat": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "18_cartoon_car": {
+  "codes": [],
+  "affected": false
+ },
+ "19_space_fighter": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "20_tank": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "21_oak_tree": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "22_palm_tree": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "23_saguaro": {
+  "codes": [],
+  "affected": false
+ },
+ "24_crystal_cluster": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "25_cottage": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "26_windmill": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "27_arch_gate": {
+  "codes": [],
+  "affected": false
+ },
+ "28_market_stall": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "29_treasure_chest": {
+  "codes": [],
+  "affected": false
+ },
+ "30_potion_bottle": {
+  "codes": [],
+  "affected": false
+ },
+ "31_amphora": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "32_lantern_post": {
+  "codes": [],
+  "affected": false
+ },
+ "33_standing_torch": {
+  "codes": [],
+  "affected": false
+ },
+ "34_candelabra": {
+  "codes": [],
+  "affected": false
+ },
+ "35_desk_lamp": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "36_axe_in_stump": {
+  "codes": [],
+  "affected": false
+ },
+ "37_wheelbarrow": {
+  "codes": [],
+  "affected": false
+ },
+ "38_grindstone": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "39_warrior_statue": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "40_robot": {
+  "codes": [],
+  "affected": false
+ },
+ "41_scarecrow": {
+  "codes": [],
+  "affected": false
+ },
+ "42_snowman": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ },
+ "43_burger": {
+  "codes": [
+   "hidden_area",
+   "over_tri_budget"
+  ],
+  "affected": false
+ },
+ "44_tiered_cake": {
+  "codes": [],
+  "affected": false
+ },
+ "45_drumstick": {
+  "codes": [
+   "floating_part"
+  ],
+  "affected": true
+ }
+}
