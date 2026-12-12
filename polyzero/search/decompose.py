@@ -15,6 +15,7 @@ so the start must be sensible).
 """
 import numpy as np
 
+from . import colour_vox as V
 from . import orient as O
 from .carve import components, label_sparse
 
@@ -266,9 +267,10 @@ class _Node:
     """One piece: its voxels (sorted flat indices), exposed faces, fit, wrong-voxel count, and its
     best single cut (lazy)."""
 
-    def __init__(self, idx, exposed, depth, grid, cfg):
+    def __init__(self, idx, exposed, depth, grid, cfg, colour=0):
         self.idx = np.asarray(idx, np.int64)  # not the n^3 mask (D29: many nodes)
         self.n3, self.exposed, self.depth = grid.n ** 3, np.asarray(exposed, bool), depth
+        self.colour = colour  # palette index of its colour region (M1.8 (b)); 0 without colours
         blob = self.blob
         self.fit = fit(blob, grid, cfg, self.exposed)
         self.wrong = _wrong(blob, [self.fit], grid)
@@ -308,21 +310,31 @@ class _Node:
                                 spec.append((sub[lab == b], e))  # a cut face is never exposed
                         if len(spec) < 2 or (room is not None and len(spec) > room):
                             continue
-                        kids = [_Node(i, e, self.depth + 1, grid, cfg) for i, e in spec]
+                        kids = [_Node(i, e, self.depth + 1, grid, cfg, self.colour) for i, e in spec]
                         gain = self.wrong - _wrong(blob, [k.fit for k in kids], grid)
                         if gain > 0 and gain / (len(kids) - 1) > best:
                             best, self._split = gain / (len(kids) - 1), (gain, kids)
         return self._split
 
 
-def pieces(occ, grid, cfg, cap):
-    """Best-first budgeted decomposition of an occupancy: start from its components, then keep
-    making the single cut that removes the most wrong voxels per extra piece, while it removes at
-    least `min_gain` of the occupancy and the piece count stays within `cap`.
-    -> list of (voxel count, fit), largest first."""
+def pieces(occ, grid, cfg, cap, colours=None):
+    """Best-first budgeted decomposition of an occupancy: start from its components (or, given
+    per-voxel palette `colours`, from its colour regions when they split some component, M1.8 (b)),
+    then keep making the single cut that removes the most wrong voxels per extra piece, while it
+    removes at least `min_gain` of the occupancy and the piece count stays within `cap`.
+    -> list of (voxel count, fit), largest first; each fit carries its region's "colour"."""
     d = cfg["decompose"]
     labels = components(occ, grid.n, d["min_voxels"])
     nodes = [_Node(np.flatnonzero(labels == k), ALL_EXPOSED, 0, grid, cfg) for k in range(1, labels.max() + 1)]
+    if colours is not None:
+        regs = V.regions(colours, grid.n, V.min_region(occ, cfg), cap)
+        if len(regs) > len(nodes):
+            nodes = []
+            for idx, j in regs:
+                blob = np.zeros(grid.n ** 3, bool)
+                blob[idx] = True
+                e = exposure(blob, occ & ~blob, grid)  # a face against another colour is not shaved
+                nodes.append(_Node(idx, e, 0 if e.all() else 1, grid, cfg, j))  # z_first: whole components only
     nodes = nodes[:cap]
     floor = d["min_gain"] * max(int(occ.sum()), 1)
     while True:
@@ -337,7 +349,7 @@ def pieces(occ, grid, cfg, cap):
         if best is None:
             break
         nodes = nodes[:best] + nodes[best].best_split(grid, cfg, cap - len(nodes) + 1)[1] + nodes[best + 1:]
-    out = [(n.count, n.fit) for n in nodes]
+    out = [(n.count, dict(n.fit, colour=n.colour)) for n in nodes]
     out.sort(key=lambda p: -p[0])
     return out
 

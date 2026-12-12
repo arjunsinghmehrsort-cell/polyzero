@@ -173,6 +173,11 @@ build:
   floors: {barrel: 0.936, crate: 0.968, street_lamp: 0.880, sword: 0.950, table: 0.950, watchtower: 0.940, well: 0.873}  # regression floors = step-6 GPU min (seeds 0-2) - 0.03 (advisor); bench prints BELOW-FLOOR
 
 # M1.8 step 2 (D40, advisor): oriented prims for rods and discs (search/orient.py; blind-legal, voxels only)
+colour_vox:            # M1.8 (b): colour regions as the decomposition's start nodes (search/colour_vox.py)
+  enabled: true
+  depth_eps_vox: 1.5   # a voxel is seen in a view when its depth is within this many voxels of the pixel's
+  max_fill_rounds: 64  # interior voxels take their labelled neighbours' majority colour, this many rounds at most
+  min_share: 0.005     # a colour region under max(decompose.min_voxels, this x hull voxels) merges into its neighbour
 orient:
   min_elong: 2.5                 # rod: sqrt(l1/l2) of the voxel PCA at least this -> prim axis along e1
   min_flat: 2.5                  # disc: sqrt(l2/l3) at least this -> prim axis along e3

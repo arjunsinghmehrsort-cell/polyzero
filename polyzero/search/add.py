@@ -26,6 +26,7 @@ from . import carve as C
 from .cmaes import CMAES
 from .compact import compact
 from .decompose import exposure, fit, opened, part_ops, pieces
+from .colour_vox import voxel_colours
 from .palette import palette
 from .refine import _Search, refine
 
@@ -231,10 +232,22 @@ def build_from_target(blind, judge, cfg, seed=0):
     judge.scale(d_blind)  # D38(1): the builder's D comes from the hull box
     report["d_blind"] = d_blind
     pal = palette(blind, cfg)
-    fits = [f for _, f in pieces(hull, grid, cfg, math.ceil(b["start_cap"] * cap))]
-    parts = [{"name": f"p{i}", "color": 0, "ops": part_ops(f, blind, cfg)} for i, f in enumerate(fits)]
-    prog = recolour(_program(parts, pal, tier), blind, cfg, pal)
-    cur = judge.evaluate(prog)
+    # M1.8 (b): a start from the occupancy components and, if enabled, one from the colour regions;
+    # the Judge keeps the fitter (ties: the plain one). Colour regions are not prim-shaped (table:
+    # rails + legs), so they can spend the start cap on poor fits; the palette term rewards the
+    # colour split where it is right (barrel hoops).
+    options = [None]
+    if cfg["colour_vox"]["enabled"]:
+        options.append(voxel_colours(hull, grid, blind, pal, cfg))
+    best = None
+    for cols in options:
+        f_ = [f for _, f in pieces(hull, grid, cfg, math.ceil(b["start_cap"] * cap), cols)]
+        parts = [{"name": f"p{i}", "color": f["colour"], "ops": part_ops(f, blind, cfg)} for i, f in enumerate(f_)]
+        p_ = recolour(_program(parts, pal, tier), blind, cfg, pal)
+        c_ = judge.evaluate(p_)
+        if best is None or (c_ is not None and (best[2] is None or c_.fitness > best[2].fitness + 1e-9)):
+            best = (f_, p_, c_, cols is not None)
+    fits, prog, cur, report["colour_start"] = best
 
     # 2 compaction: fit index i lives in part p{i} until merged
     owner = {i: f"p{i}" for i in range(len(fits))}
