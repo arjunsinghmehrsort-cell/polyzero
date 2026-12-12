@@ -207,6 +207,10 @@ M2 procedural generators (3 categories) + imitation policy · M3 MCTS + self-pla
 
 ---
 ## 9. Change log (what Claude changed)
+- 2026-12-12 (M1.8, branch `wip/m1.8`, after tag `h1-freeze`):
+  - **H1 baseline** (frozen code from the worktree, GPU s0): reach 26/32, ID 32/32, cIoU .5932, max wall 165 s; `docs/m1_gate/h1_baseline_gpu_s0.*`. Gate numbers: reach >= 29, ID >= 29, cIoU >= .6032 (D40).
+  - **Builder steps 1+2 committed:** binary best-first cuts with neck candidates (`decompose.cuts`, `cut_candidates` 12, `neck_window` 8, `max_depth` 12), `carve.label_sparse`, oriented prims (`search/orient.py`: PCA rods/discs, Euler xform; compaction skips them), the decomposition speed-up (fits carry `vox`; fixes the `_wrong` clip of taper > 1 prims), and `orient.margin_iou` .03 (an oriented fit must beat the axis-aligned one by .03 voxel IoU; fixes table s1 .935 < floor .95).
+  - **Checks on the 7:** GPU seeds 0-2 21/21 PASS, no floor miss, no CLOCK (min: barrel .959, crate .996, street_lamp .954, sword .977, table .980, watchtower .970, well .918); CPU-4 seed 0 = GPU seed 0 on all 7 (IoU and evals). Logs `.bench_logs/m18_step12m_{gpu,cpu4}_examples.log`. Barrel (cIoU .40) and watchtower (.43) lose a colour completely (worst 0.000): the target for (b).
 - 2026-12-11 night (post-gate, D40, branch `wip/m1.8`):
   - **Burger clock fix** (D39 f): `build.s_per_eval_cpu4` 0.07 → 0.17. Measured on 43_burger, CPU-4, clock off: refine 0.163 s/eval. Re-check: CPU-4 burger 3500 evals .939 no CLOCK; grindstone .850/3478; GPU burger + candelabra programs byte-identical; pytest 453 (`.bench_logs/d40_clock_recheck.log`).
   - **H1 tooling** (advisor's H1 review):

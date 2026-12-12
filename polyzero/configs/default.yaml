@@ -142,7 +142,9 @@ decompose:
   thin_keep: 0.3                   # never shave a span below this fraction of its hull span
   min_gain: 0.002                  # stop cutting when the best cut fixes fewer than 0.2% of the occupancy's voxels per extra piece
   z_first: true                    # a whole component may only be cut into z slabs (props stack along z)
-  max_depth: 4                     # recursion depth of the x/y/z slab cuts
+  max_depth: 12                    # recursion depth of the single cuts (M1.8 step 1; the part cap bounds the count anyway; was 4 for all-slab cuts)
+  cut_candidates: 12               # single cuts tried per axis per piece: the biggest cross-section jumps (M1.8 step 1; 6 lost the well roof cuts: start .810 vs .842 with 12 = all)
+  neck_window: 8                   # a neck (cross-section local minimum) must be > jump below the largest layer within this many layers on each side
   trim: 0                          # trimmed extents (percentile per side); 0: a 2% trim removed a layer on big faces only, so the bias depended on size
   min_voxels: 4                    # ignore blobs smaller than this
   prims: [box, cyl, cone, uvsphere]
@@ -169,6 +171,16 @@ build:
   polish_evals: 60                 # CMA-ES evals per new-part polish
   polish_sigma: 0.3
   floors: {barrel: 0.936, crate: 0.968, street_lamp: 0.880, sword: 0.950, table: 0.950, watchtower: 0.940, well: 0.873}  # regression floors = step-6 GPU min (seeds 0-2) - 0.03 (advisor); bench prints BELOW-FLOOR
+
+# M1.8 step 2 (D40, advisor): oriented prims for rods and discs (search/orient.py; blind-legal, voxels only)
+orient:
+  min_elong: 2.5                 # rod: sqrt(l1/l2) of the voxel PCA at least this -> prim axis along e1
+  min_flat: 2.5                  # disc: sqrt(l2/l3) at least this -> prim axis along e3
+  min_tilt_deg: 10.0             # round prims when the axis is this far from z (horizontal included, D38(8)); a box only when this far from every grid axis
+  min_voxels: 8                  # no frame for smaller blobs
+  margin_iou: 0.03               # an oriented fit is chosen only if its voxel IoU beats the best upright fit by this (table rail: .567 vs .559)
+  round_prims: [cyl, cone]
+  bias_vox: [0.9, 0.9, 0.95]     # hull overshoot shaved per side in the local frame (x, y, axis); to check on synthetic tilted rods
 
 # M1.6 compaction pass (search/compact.py, advisor step-5 rule 2)
 compact:

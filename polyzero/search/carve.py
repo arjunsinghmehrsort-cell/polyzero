@@ -159,6 +159,48 @@ def components(occ, n, min_voxels=1):
     return out
 
 
+def label_sparse(idx, n, min_voxels=1):
+    """6-connected components of the voxels at sorted flat indices `idx` of an n^3 grid -> int labels
+    aligned with idx, 0 = dropped (< min_voxels), 1.. by size (largest first; ties by lowest voxel
+    index), the same labels `components` gives, without any n^3 array (M1.8: many small blobs)."""
+    idx = np.asarray(idx)
+    if not len(idx):
+        return np.zeros(0, int)
+    coord = np.stack(np.unravel_index(idx, (n, n, n)), 1)
+    ea, eb = [], []
+    for axis, stride in enumerate((n * n, n, 1)):
+        ok = np.flatnonzero(coord[:, axis] < n - 1)
+        tgt = idx[ok] + stride
+        pos = np.minimum(np.searchsorted(idx, tgt), len(idx) - 1)
+        hit = idx[pos] == tgt
+        ea.append(ok[hit])
+        eb.append(pos[hit])
+    ea, eb = np.concatenate(ea), np.concatenate(eb)
+    lab = np.arange(len(idx))
+    while True:
+        la, lb = lab[ea], lab[eb]
+        lo, hi = np.minimum(la, lb), np.maximum(la, lb)
+        new = lab.copy()
+        np.minimum.at(new, hi, lo)
+        while True:
+            nxt = new[new]
+            if np.array_equal(nxt, new):
+                break
+            new = nxt
+        if np.array_equal(new, lab):
+            break
+        lab = new
+    roots, inverse, counts = np.unique(lab, return_inverse=True, return_counts=True)
+    order = np.lexsort((roots, -counts))
+    rank = np.zeros(len(roots), int)
+    k = 1
+    for r in order:
+        if counts[r] >= min_voxels:
+            rank[r] = k
+            k += 1
+    return rank[inverse.reshape(-1)]
+
+
 def voxelise(parts, grid):
     """True occupancy of closed part meshes (union), by z-ray parity per voxel column. For tests
     and the hull volume bound only (the builder never sees the target's mesh)."""

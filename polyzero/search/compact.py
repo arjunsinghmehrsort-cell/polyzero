@@ -120,8 +120,9 @@ def compact(fits, grid, blind, cfg):
     """fits (largest first) -> list of merges {members: [fit indices], part: part dict without a
     name}, disjoint, biggest groups first."""
     tol = cfg["compact"]["tol_vox"] * grid.size
-    merges, used = [], set()
-    for g in _groups(fits, range(len(fits)), tol, swap=True):
+    merges = []
+    used = {i for i, f in enumerate(fits) if "R" in f}  # oriented fits (M1.8 step 2) are never merged
+    for g in _groups(fits, [i for i in range(len(fits)) if i not in used], tol, swap=True):
         if len(g) >= 3:
             ops = _radial(fits, g, tol, cfg, blind)
             if ops:

@@ -100,3 +100,14 @@ def test_components_are_labelled_largest_first():
     lab = C.components(occ.reshape(-1), n, min_voxels=2).reshape(n, n, n)
     assert (lab[4:7, 4:7, 4:7] == 1).all() and (lab[0:2, 0:2, 0:2] == 2).all()
     assert lab[0, 7, 7] == 0 and lab.max() == 2
+
+
+def test_sparse_labels_equal_the_dense_labels():
+    rng = np.random.default_rng(3)
+    n = 12
+    for density in (0.15, 0.3, 0.5):
+        occ = rng.random(n ** 3) < density
+        idx = np.flatnonzero(occ)
+        dense = C.components(occ, n, min_voxels=2)
+        assert np.array_equal(C.label_sparse(idx, n, min_voxels=2), dense[idx])
+    assert len(C.label_sparse(np.zeros(0, int), n)) == 0
