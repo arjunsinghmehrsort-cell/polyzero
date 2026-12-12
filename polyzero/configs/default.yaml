@@ -164,6 +164,9 @@ build:
   start_cap: 0.75                  # the start decomposition uses ceil(start_cap x max_parts) parts: headroom for additions
   p_evals: {tiny: 300, small: 500, medium: 800, large: 800, huge: 800}  # each compass run's eval cap inside the build
   prune_iou: 0.002                 # prune: drop a part when fitness does not drop and IoU falls less than this (D38(6) admission, batch form)
+  final_prune: true                # M1.8 step 5 (D42(6)): builder-only prune after the final refine
+  prune_fit: 1.0e-3                # final prune: largest search-fitness drop allowed per removed part
+  prune_iou_total: 0.005           # final prune: largest total IoU loss per build
   add_iou: 0.002                   # an addition must raise IoU by this (D38(6)), plus fitness gain and full gates
   residual_open_vox: 1             # open the residual hull by this many voxels before decomposing (misalignment slivers)
   residual_components: 3           # residual components tried per round

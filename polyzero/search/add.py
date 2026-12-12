@@ -238,7 +238,7 @@ def build_from_target(blind, judge, cfg, seed=0):
     cap = cfg["budget_tiers"][tier]["max_parts"]
     tri_cap = 1.25 * cfg["budget_tiers"][tier]["tris"][1]
     began = time.perf_counter()
-    report = {"stages": [], "merges": [], "pruned": [], "added": []}
+    report = {"stages": [], "merges": [], "pruned": [], "added": [], "final_pruned": []}
 
     def stage(name, evals_before, extra=None):
         report["stages"].append(dict({"stage": name, "evals": judge.evals - evals_before,
@@ -394,5 +394,38 @@ def build_from_target(blind, judge, cfg, seed=0):
                         "enum_evals": (r.enum_report or {}).get("evals", 0),
                         "clock_out": any(st[0] == "out of time" for st in r.stages) and not r.out_of_evals,
                         "final_out_of_time": r.final_out_of_time, "enum_out_of_time": bool((r.enum_report or {}).get("out_of_time"))})
+    # 7 builder-only prune (M1.8 plan step 5, D42(6)): after the final refine, smallest part first; a part
+    # goes when the IoU loss < prune_iou, the search-fitness drop <= prune_fit and the full gates still pass,
+    # with the total IoU loss of the build <= prune_iou_total. The Judge is unchanged (no economy term, A6).
+    if b["final_prune"]:
+        prog = final_prune(prog, judge, b, pal, tier, report, stage)
     report.update(evals=judge.evals, seconds=time.perf_counter() - began, budget=total, share=share)
     return prog, report
+
+
+def final_prune(prog, judge, b, pal, tier, report, stage):
+    """Builder-only prune after the final refine (D42(6)). Only a program that passes the full gates is
+    pruned, and every accepted removal must still pass them. -> the (possibly smaller) program."""
+    e0 = judge.evals
+    cur = judge.evaluate(prog)
+    s0 = judge.full(prog)
+    lost = 0.0
+    if cur is not None and s0 is not None and not s0["failures"]:
+        for p in sorted(_parts(prog), key=_volume):
+            if len(prog.parts) <= 1:
+                break
+            trial = _program([q for q in _parts(prog) if q["name"] != p["name"]], pal, tier)
+            c = judge.evaluate(trial)
+            if c is None:
+                continue
+            loss = cur.iou - c.iou
+            if loss >= b["prune_iou"] or cur.fitness - c.fitness > b["prune_fit"] or lost + max(loss, 0.0) > b["prune_iou_total"]:
+                continue
+            s = judge.full(trial)
+            if s is None or s["failures"]:
+                continue
+            prog, cur = trial, c
+            lost += max(loss, 0.0)
+            report["final_pruned"].append(p["name"])
+    stage("final_prune", e0, {"parts": len(prog.parts), "iou": cur.iou if cur else None, "iou_lost": round(lost, 5)})
+    return prog

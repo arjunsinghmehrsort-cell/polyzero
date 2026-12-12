@@ -141,6 +141,7 @@ def _row(name, tier, prog, s, report, ident, cfg, seen, ident_own=None, truth=No
             "seconds": round(report.get("seconds", 0.0), 1), "clock": clock,
             "d_ratio": report.get("d_ratio"), "seen_in_smoke": name in seen,
             "start_kept": report.get("start_kept", []), "start_dropped": report.get("start_dropped", 0),
+            "final_pruned": len(report.get("final_pruned", [])),
             "start_refine_passed": next((x.get("passed") for x in report.get("stages", []) if x["stage"] == "refine"), None),
             "start_refine_repaired": next((x.get("repaired") for x in report.get("stages", []) if x["stage"] == "refine"), None),
             **({} if ident_own is None else {"identified_own_set": bool(ident_own[0]), "runner_up_own_set": ident_own[2],

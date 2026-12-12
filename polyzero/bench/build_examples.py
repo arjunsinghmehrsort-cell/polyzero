@@ -80,7 +80,7 @@ def main():
             if floor is not None and s["iou_orbit"] < floor:
                 look += f"  BELOW-FLOOR({floor})"
             print(f"{name:12s} s{seed} IoU {s['iou_orbit']:.3f} {'PASS' if ok else 'FAIL'}{look} parts {len(prog.parts):2d} faces {tris:4d} "
-                  f"evals {rep['evals']:5d}/{rep['budget']} {rep['seconds']:6.1f}s  merges {rep['merges']} pruned {len(rep['pruned'])} "
+                  f"evals {rep['evals']:5d}/{rep['budget']} {rep['seconds']:6.1f}s  merges {rep['merges']} pruned {len(rep['pruned'])}+{len(rep.get('final_pruned', []))} "
                   f"added {len(rep['added'])}  D {rep['d_ratio']:.3f}  cIoU {ci['mean']:.3f} (worst {ci['worst']:.3f}) "
                   f"part ratio {len(prog.parts) / len(truth.parts):.2f}  [{st}]" + ("" if not s["failures"] else f"  gates {[f.code for f in s['failures']]}"),
                   flush=True)
