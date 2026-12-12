@@ -134,3 +134,26 @@ def test_the_colour_start_is_kept_only_for_a_shape_gain():
     assert keep_colour_start(cand(0.80), cand(0.90), CFG, 2, 1)             # fails fewer than plain
     assert not keep_colour_start(cand(0.80), None, CFG)
     assert keep_colour_start(None, cand(0.5), CFG)
+
+
+def test_cuts_mode_splits_same_radius_stacked_cyls_at_the_colour_boundary():
+    blind, grid, hull, _ = setup(stacked())
+    pal = palette(blind, CFG)
+    cols, seen = V.voxel_colours(hull, grid, blind, pal, CFG)
+    plain = pieces(hull, grid, CFG, 12)
+    out = pieces(hull, grid, CFG, 12, col=(cols, seen))
+    assert len(plain) == 1  # no cross-section change: shape alone sees one cyl
+    by = {pal[f["colour"]]: f for _, f in out}
+    assert set(by) == {"#F0E0C0", "#E04080"} and len(out) == 2
+    assert abs(by["#F0E0C0"]["hi"][2] - 0.3) < 0.03 and abs(by["#E04080"]["lo"][2] - 0.3) < 0.03
+
+
+def test_cuts_mode_on_a_one_colour_prop_equals_plain():
+    prog = ir.load(ROOT / "examples" / "crate.yaml")
+    prog = ir.from_dict(dict(ir.to_dict(prog), parts=[dict(p, color=0) for p in ir.to_dict(prog)["parts"]]))
+    blind, grid, hull, _ = setup(prog)
+    cols, seen = V.voxel_colours(hull, grid, blind, palette(blind, CFG), CFG)
+    a, b = pieces(hull, grid, CFG, 12, col=(cols, seen)), pieces(hull, grid, CFG, 12)
+    assert len(a) == len(b)
+    for (na, fa), (nb, fb) in zip(a, b):
+        assert na == nb and fa["type"] == fb["type"] and np.allclose(fa["lo"], fb["lo"]) and np.allclose(fa["hi"], fb["hi"])

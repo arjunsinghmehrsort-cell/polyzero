@@ -178,6 +178,10 @@ colour_vox:            # M1.8 (b): colour regions as an alternative start, kept 
   depth_eps_vox: 1.5   # a voxel is seen in a view when its depth is within this many voxels of the pixel's
   max_fill_rounds: 64  # unseen surface voxels take their surface neighbours' majority colour, this many rounds at most
   min_share: 0.005     # a colour region with fewer seen (voted surface) voxels than max(decompose.min_voxels, this x all seen) merges into its neighbour
+  mode: cuts           # "start": colour regions as a second start, kept on shape (A10); "cuts": colour boundaries as cut candidates + impurity in the gain (A14)
+  cut_window: 3        # cuts mode: layers on each side compared by colour histogram
+  cut_jump: 0.5        # cuts mode: total-variation distance that makes a colour-boundary cut candidate
+  impurity_weight: 1.0 # cuts mode: a seen surface voxel off the piece's majority colour counts as this many wrong voxels
   min_shape_gain: 0.002  # the colour start is kept only if the Judge's shape term beats the plain start by more (crate: +.0005 for 6 parts vs 4 = noise)
 orient:
   min_elong: 2.5                 # rod: sqrt(l1/l2) of the voxel PCA at least this -> prim axis along e1

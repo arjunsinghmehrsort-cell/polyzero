@@ -250,15 +250,22 @@ def build_from_target(blind, judge, cfg, seed=0):
     # not always prim-shaped (table: rails + legs), so they can spend the start cap on poor fits.
     start_cap = math.ceil(b["start_cap"] * cap)
 
-    def start(regs):
-        f_ = [f for _, f in pieces(hull, grid, cfg, start_cap, regs)]
+    def start(regs, col=None):
+        f_ = [f for _, f in pieces(hull, grid, cfg, start_cap, regs, col)]
         ps = [{"name": f"p{i}", "color": f["colour"], "ops": part_ops(f, blind, cfg)} for i, f in enumerate(f_)]
         p_ = recolour(_program(ps, pal, tier), blind, cfg, pal)
         return f_, p_, judge.evaluate(p_)
 
-    fits, prog, cur = start(None)
-    report["colour_start"] = None  # None: no colour start tried; else whether it was kept
-    if cfg["colour_vox"]["enabled"]:
+    cv = cfg["colour_vox"]
+    report["colour_start"] = None  # None: no colour start tried; "cuts"; else whether it was kept
+    if cv["enabled"] and cv["mode"] == "cuts":
+        # "cuts" (A14): one start; colour boundaries are cut candidates and colour impurity counts in the cut gain
+        cols, seen = voxel_colours(hull, grid, blind, pal, cfg)
+        fits, prog, cur = start(None, (cols, seen))
+        report["colour_start"] = "cuts"
+    else:
+        fits, prog, cur = start(None)
+    if cv["enabled"] and cv["mode"] == "start":
         cols, seen = voxel_colours(hull, grid, blind, pal, cfg)
         regs = colour_regions(cols, seen, grid.n, min_region(seen, cfg), start_cap)
         if len(regs) > C.components(hull, grid.n, cfg["decompose"]["min_voxels"]).max():
