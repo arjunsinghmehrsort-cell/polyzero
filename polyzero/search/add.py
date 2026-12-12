@@ -303,6 +303,9 @@ def build_from_target(blind, judge, cfg, seed=0):
         s = judge.full(prog)
         if s is not None and not s["failures"] or len(prog.parts) <= 1:
             break
+        if s is not None and all(f.code in b["start_keep_codes"] for f in s["failures"]):
+            report["start_kept"] = sorted({f.code for f in s["failures"]})  # the refine's start snap / contact term repairs these
+            break
         parts = sorted(_parts(prog), key=_volume)[1:]
         prog = _program(parts, pal, tier)
         report.setdefault("start_dropped", 0)

@@ -160,6 +160,7 @@ build:
   split: {start_refine: 0.45, additions: 0.40, final: 0.15}  # shares of `evals` (final D28/D37 + stage E is reserved)
   s_per_eval_cpu4: 0.17            # CPU-4 s/eval of the clocked stages (refine, final), measured on 43_burger 492 tris (tiny cap) with the clock off: refine 0.163 (D40(1), 11 Dec; was 0.07 from the well, D39 f). Valid to ~500 tris; re-measure before builds > 500 tris. Clock backstop = evals x this x clock_factor
   clock_factor: 2.0
+  start_keep_codes: [floating_part]  # start check: failures the refine repairs (snap/contact) keep the part instead of dropping it
   start_cap: 0.75                  # the start decomposition uses ceil(start_cap x max_parts) parts: headroom for additions
   p_evals: {tiny: 300, small: 500, medium: 800, large: 800, huge: 800}  # each compass run's eval cap inside the build
   prune_iou: 0.002                 # prune: drop a part when fitness does not drop and IoU falls less than this (D38(6) admission, batch form)
