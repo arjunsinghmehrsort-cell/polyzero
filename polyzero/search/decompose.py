@@ -15,6 +15,8 @@ so the start must be sensible).
 """
 import numpy as np
 
+from . import colour_vox as V
+from .edges import edge_cuts
 from . import orient as O
 from .carve import components, label_sparse
 
@@ -245,6 +247,47 @@ def cuts(coord, axis, cfg):
     return [layer for _, layer in found[:d["cut_candidates"]]]
 
 
+def colour_cuts(idx, coord, axis, col, cfg):
+    """M1.8 (b) "cuts" mode: layers along `axis` where the colour mix of the piece's seen surface
+    voxels changes: total-variation distance between the colour histograms of the `cut_window`
+    layers before and after > `cut_jump`, local maxima only. -> list of layer values."""
+    c = cfg["colour_vox"]
+    d = cfg["decompose"]
+    colours, seen = col
+    s = seen[idx]
+    if s.sum() < 2 * d["min_voxels"]:
+        return []
+    k, v = coord[s, axis], colours[idx[s]]
+    lo, hi = int(k.min()), int(k.max())
+    nk, nc = hi - lo + 1, int(colours.max()) + 1
+    if nk < 2 * d["min_slab"]:
+        return []
+    hist = np.zeros((nk, nc))
+    np.add.at(hist, (k - lo, v), 1)
+    w = c["cut_window"]
+    cum = np.vstack([np.zeros(nc), np.cumsum(hist, 0)])
+    tv = np.zeros(nk)
+    for i in range(d["min_slab"], nk - d["min_slab"] + 1):  # cut before layer lo + i
+        before = cum[i] - cum[max(0, i - w)]
+        after = cum[min(nk, i + w)] - cum[i]
+        if before.sum() and after.sum():
+            tv[i % nk] = 0.5 * np.abs(before / before.sum() - after / after.sum()).sum()
+    out = [(tv[i], lo + i) for i in range(1, nk - 1)
+           if tv[i] > c["cut_jump"] and tv[i] >= tv[i - 1] and tv[i] >= tv[i + 1]]
+    out.sort(key=lambda t: (-t[0], t[1]))
+    return [layer for _, layer in out[:d["cut_candidates"]]]
+
+
+def impurity(idx, col):
+    """Seen surface voxels of a piece that are not its majority colour (each part has one flat
+    colour, so a mixed piece is wrong as a part). 0 without colours."""
+    if col is None:
+        return 0
+    colours, seen = col
+    v = colours[idx[seen[idx]]]
+    return int(len(v) - np.bincount(v).max()) if len(v) else 0
+
+
 def _wrong(blob, fits, grid):
     """Voxels the pieces' prims get wrong against `blob` (missed + extra, extra counted only near
     the prims), i.e. |union of prims XOR blob|."""
@@ -266,12 +309,20 @@ class _Node:
     """One piece: its voxels (sorted flat indices), exposed faces, fit, wrong-voxel count, and its
     best single cut (lazy)."""
 
-    def __init__(self, idx, exposed, depth, grid, cfg):
+    def __init__(self, idx, exposed, depth, grid, cfg, colour=0, whole=True, col=None, cue=None):
         self.idx = np.asarray(idx, np.int64)  # not the n^3 mask (D29: many nodes)
         self.n3, self.exposed, self.depth = grid.n ** 3, np.asarray(exposed, bool), depth
+        self.colour = colour  # palette index of its colour region (M1.8 (b)); 0 without colours
+        self.whole = whole    # a whole occupancy component: `z_first` applies to its first cut
+        self.col = col        # (colours, seen) in "cuts" mode (M1.8 (b)), else None
+        self.cue = cue        # (edge, seen) outline voxels (search/edges.py), else None
+        self.w_col = cfg["colour_vox"]["impurity_weight"] if col is not None else 0.0
         blob = self.blob
         self.fit = fit(blob, grid, cfg, self.exposed)
-        self.wrong = _wrong(blob, [self.fit], grid)
+        self.wrong = _wrong(blob, [self.fit], grid) + self.w_col * impurity(self.idx, col)
+        if col is not None:
+            v = col[0][self.idx[col[1][self.idx]]]
+            self.colour = int(np.bincount(v).argmax()) if len(v) else colour
         self.count = len(self.idx)
         self._split = None
 
@@ -294,9 +345,14 @@ class _Node:
                 n = grid.n
                 coord = np.stack(np.unravel_index(self.idx, (n, n, n)), 1)
                 blob, best = self.blob, 0.0
-                axes = (2,) if self.depth == 0 and d["z_first"] else (2, 0, 1)
+                axes = (2,) if self.depth == 0 and self.whole and d["z_first"] else (2, 0, 1)
                 for axis in axes:
-                    for layer in cuts(coord, axis, cfg):
+                    layers = cuts(coord, axis, cfg)
+                    if self.col is not None:
+                        layers = layers + [l for l in colour_cuts(self.idx, coord, axis, self.col, cfg) if l not in layers]
+                    if self.cue is not None:
+                        layers = layers + [l for l in edge_cuts(self.idx, coord, axis, self.cue, cfg) if l not in layers]
+                    for layer in layers:
                         low = coord[:, axis] < layer
                         spec = []
                         for side, sel in ((0, low), (1, ~low)):
@@ -308,21 +364,33 @@ class _Node:
                                 spec.append((sub[lab == b], e))  # a cut face is never exposed
                         if len(spec) < 2 or (room is not None and len(spec) > room):
                             continue
-                        kids = [_Node(i, e, self.depth + 1, grid, cfg) for i, e in spec]
-                        gain = self.wrong - _wrong(blob, [k.fit for k in kids], grid)
+                        kids = [_Node(i, e, self.depth + 1, grid, cfg, self.colour, col=self.col, cue=self.cue) for i, e in spec]
+                        gain = self.wrong - _wrong(blob, [k.fit for k in kids], grid) \
+                            - self.w_col * sum(impurity(k.idx, self.col) for k in kids)
                         if gain > 0 and gain / (len(kids) - 1) > best:
                             best, self._split = gain / (len(kids) - 1), (gain, kids)
         return self._split
 
 
-def pieces(occ, grid, cfg, cap):
-    """Best-first budgeted decomposition of an occupancy: start from its components, then keep
-    making the single cut that removes the most wrong voxels per extra piece, while it removes at
-    least `min_gain` of the occupancy and the piece count stays within `cap`.
-    -> list of (voxel count, fit), largest first."""
+def pieces(occ, grid, cfg, cap, regions=None, col=None, cue=None):
+    """Best-first budgeted decomposition of an occupancy: start from its components (or from
+    `regions` = colour_vox.regions(...), M1.8 (b)), then keep making the single cut that removes
+    the most wrong voxels per extra piece (with `col` = (colours, seen): colour-boundary layers are
+    extra cut candidates and wrong includes `impurity_weight` x colour impurity, M1.8 (b) "cuts";
+    with `cue` = (edge, seen) from search/edges.py: outline layers are extra cut candidates), while it removes at least `min_gain` of the occupancy
+    and the piece count stays within `cap`.
+    -> list of (voxel count, fit), largest first; each fit carries its region's "colour"."""
     d = cfg["decompose"]
-    labels = components(occ, grid.n, d["min_voxels"])
-    nodes = [_Node(np.flatnonzero(labels == k), ALL_EXPOSED, 0, grid, cfg) for k in range(1, labels.max() + 1)]
+    if regions is None:
+        labels = components(occ, grid.n, d["min_voxels"])
+        nodes = [_Node(np.flatnonzero(labels == k), ALL_EXPOSED, 0, grid, cfg, col=col, cue=cue) for k in range(1, labels.max() + 1)]
+    else:
+        nodes = []
+        for idx, j in regions:
+            blob = np.zeros(grid.n ** 3, bool)
+            blob[idx] = True
+            e = exposure(blob, occ & ~blob, grid)  # a face mostly against another colour is a cut face: no shave
+            nodes.append(_Node(idx, e, 0, grid, cfg, j, whole=bool(e.all())))
     nodes = nodes[:cap]
     floor = d["min_gain"] * max(int(occ.sum()), 1)
     while True:
@@ -337,7 +405,7 @@ def pieces(occ, grid, cfg, cap):
         if best is None:
             break
         nodes = nodes[:best] + nodes[best].best_split(grid, cfg, cap - len(nodes) + 1)[1] + nodes[best + 1:]
-    out = [(n.count, n.fit) for n in nodes]
+    out = [(n.count, dict(n.fit, colour=n.colour)) for n in nodes]
     out.sort(key=lambda p: -p[0])
     return out
 
