@@ -1,0 +1,42 @@
+object: go_kart
+polyir_version: 1
+palette: ["#E84855", "#2B2D42", "#4A4F5C", "#F2C14E"]
+budget: tiny
+parts:
+  - name: chassis
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.64, 1.1, 0.06]}
+      - xform: {translate: [0, 0, 0.06]}
+  - name: wheel_front
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.24, 0.24, 0.12]}
+      - xform: {rotate: [0, 90, 0], translate: [0.32, -0.38, 0.12]}
+  - name: wheel_rear
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.28, 0.28, 0.16]}
+      - xform: {rotate: [0, 90, 0], translate: [0.32, 0.38, 0.14]}
+  - name: nose
+    color: 0
+    ops:
+      - prim: {type: wedge, size: [0.5, 0.35, 0.14]}
+      - xform: {translate: [0, -0.37, 0.12]}
+  - name: seat
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.34, 0.08, 0.34]}
+      - xform: {translate: [0, 0.3, 0.12]}
+  - name: column
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.035, 0.035, 0.32]}
+      - xform: {rotate: [-35, 0, 0], translate: [0, -0.25, 0.12]}
+  - name: steering_wheel
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.22, 0.22, 0.03]}
+      - xform: {rotate: [-35, 0, 0], translate: [0, -0.0665, 0.382]}

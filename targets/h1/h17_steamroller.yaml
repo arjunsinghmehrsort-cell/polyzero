@@ -1,0 +1,41 @@
+object: steamroller
+polyir_version: 1
+palette: ["#3C6E47", "#2B2D42", "#E8DCC0", "#D4A62A"]
+budget: tiny
+parts:
+  - name: chassis
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.7, 1.12, 0.54]}
+      - xform: {translate: [0, 0.14, 0.12]}
+  - name: front_roller
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.62, 0.62, 0.9]}
+      - xform: {rotate: [0, 90, 0], translate: [-0.45, -0.72, 0.31]}
+  - name: rear_wheel
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.72, 0.72, 0.14]}
+      - xform: {rotate: [0, 90, 0], translate: [0.34, 0.36, 0.36]}
+  - name: boiler
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.4, 0.4, 0.62]}
+      - xform: {rotate: [90, 0, 0], translate: [0, -0.4, 0.82]}
+  - name: cab
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.66, 0.6, 0.56]}
+      - xform: {translate: [0, 0.38, 0.66]}
+  - name: cab_roof
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.8, 0.76, 0.07]}
+      - xform: {translate: [0, 0.36, 1.22]}
+  - name: chimney
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.13, 0.13, 0.4]}
+      - xform: {translate: [0, -0.85, 0.94]}

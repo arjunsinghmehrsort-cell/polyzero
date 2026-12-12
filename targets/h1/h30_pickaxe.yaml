@@ -1,0 +1,39 @@
+object: pickaxe
+polyir_version: 1
+palette: ["#7A4E2A", "#6C7380", "#6B4F2E", "#3B2A1E"]
+budget: tiny
+parts:
+  - name: grip
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.056, 0.056, 0.2]}
+      - xform: {rotate: [0, -140, 0], translate: [0.3, 0, 0.928]}
+  - name: handle
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.05, 0.05, 0.65]}
+      - xform: {translate: [0, 0, 0.2]}
+      - xform: {rotate: [0, -140, 0], translate: [0.3, 0, 0.928]}
+  - name: socket
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.08, 0.07, 0.1]}
+      - xform: {translate: [0, 0, 0.85]}
+      - xform: {rotate: [0, -140, 0], translate: [0.3, 0, 0.928]}
+  - name: pick_up
+    color: 1
+    ops:
+      - prim: {type: cone, segments: 6, size: [0.06, 0.06, 0.3]}
+      - xform: {rotate: [0, 90, 0], translate: [0.04, 0, 0.9]}
+      - xform: {rotate: [0, -140, 0], translate: [0.3, 0, 0.928]}
+  - name: pick_down
+    color: 1
+    ops:
+      - prim: {type: cone, segments: 6, size: [0.06, 0.06, 0.3]}
+      - xform: {rotate: [0, -90, 0], translate: [-0.04, 0, 0.9]}
+      - xform: {rotate: [0, -140, 0], translate: [0.3, 0, 0.928]}
+  - name: mound
+    color: 2
+    ops:
+      - prim: {type: icosphere, subdiv: 1, size: [0.38, 0.32, 0.1]}
+      - xform: {translate: [-0.02, 0, 0]}

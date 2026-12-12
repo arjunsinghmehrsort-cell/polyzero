@@ -1,0 +1,27 @@
+object: ice_cream_cone
+polyir_version: 1
+palette: ["#D9A35B", "#F4A6C1", "#6B3F2A", "#C0182B"]
+budget: tiny
+parts:
+  - name: cone
+    color: 0
+    ops:
+      - prim: {type: cone, segments: 10, size: [0.24, 0.24, 0.42]}
+      - xform: {rotate: [180, 0, 0], translate: [0, 0, 0.42]}
+  - name: scoop_low
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.27, 0.27, 0.16]}
+      - bevel: {edges: top_ring, width: 0.06, segments: 2}
+      - xform: {translate: [0, 0, 0.42]}
+  - name: scoop_high
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.22, 0.22, 0.15]}
+      - bevel: {edges: top_ring, width: 0.06, segments: 2}
+      - xform: {translate: [0, 0, 0.58]}
+  - name: cherry
+    color: 3
+    ops:
+      - prim: {type: uvsphere, segments: 8, size: [0.085, 0.085, 0.085]}
+      - xform: {translate: [0, 0, 0.723]}

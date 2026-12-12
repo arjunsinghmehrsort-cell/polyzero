@@ -1,0 +1,40 @@
+object: war_hammer
+polyir_version: 1
+palette: ["#5A3A22", "#8D939B", "#3B2A1E", "#6C7380"]
+budget: tiny
+parts:
+  - name: pommel
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.08, 0.08, 0.06]}
+      - bevel: {edges: bottom_ring, width: 0.015, segments: 1}
+  - name: grip
+    color: 2
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.06, 0.06, 0.34]}
+      - xform: {translate: [0, 0, 0.06]}
+  - name: haft
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.05, 0.05, 0.56]}
+      - xform: {translate: [0, 0, 0.4]}
+  - name: head
+    color: 3
+    ops:
+      - prim: {type: box, size: [0.2, 0.15, 0.16]}
+      - xform: {translate: [0, 0, 0.96]}
+  - name: face
+    color: 1
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.14, 0.14, 0.12]}
+      - xform: {rotate: [0, 90, 0], translate: [0.1, 0, 1.04]}
+  - name: pick
+    color: 1
+    ops:
+      - prim: {type: cone, segments: 6, size: [0.1, 0.1, 0.24]}
+      - xform: {rotate: [0, -90, 0], translate: [-0.1, 0, 1.04]}
+  - name: spike
+    color: 1
+    ops:
+      - prim: {type: cone, segments: 6, size: [0.07, 0.07, 0.14]}
+      - xform: {translate: [0, 0, 1.12]}

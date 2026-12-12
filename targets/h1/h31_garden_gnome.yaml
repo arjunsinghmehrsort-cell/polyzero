@@ -1,0 +1,36 @@
+object: garden_gnome
+polyir_version: 1
+palette: ["#2E5EAA", "#F0C8A0", "#F5F5F5", "#C0392B", "#3B2A1E", "#7C7C7C"]
+budget: tiny
+parts:
+  - name: base
+    color: 5
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.4, 0.4, 0.06]}
+  - name: boots
+    color: 4
+    ops:
+      - prim: {type: box, size: [0.26, 0.2, 0.07]}
+      - bevel: {edges: top_ring, width: 0.02, segments: 1}
+      - xform: {translate: [0, -0.02, 0.06]}
+  - name: body
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.32, 0.32, 0.36]}
+      - taper: {axis: z, factor: 0.55}
+      - xform: {translate: [0, 0, 0.13]}
+  - name: head
+    color: 1
+    ops:
+      - prim: {type: uvsphere, segments: 8, size: [0.2, 0.2, 0.2]}
+      - xform: {translate: [0, 0, 0.47]}
+  - name: beard
+    color: 2
+    ops:
+      - prim: {type: cone, segments: 8, size: [0.18, 0.12, 0.24]}
+      - xform: {rotate: [180, 0, 0], translate: [0, -0.115, 0.58]}
+  - name: hat
+    color: 3
+    ops:
+      - prim: {type: cone, segments: 8, size: [0.24, 0.24, 0.38]}
+      - xform: {translate: [0, 0, 0.62]}

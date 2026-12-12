@@ -1,0 +1,27 @@
+object: sled
+polyir_version: 1
+palette: ["#B5763A", "#7A4E2A", "#A33B3B"]
+budget: tiny
+parts:
+  - name: deck
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.5, 1.15, 0.04]}
+      - xform: {translate: [0, -0.025, 0.12]}
+  - name: runner
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.025, 1.2, 0.12]}
+      - xform: {translate: [0.2, 0, 0]}
+  - name: curl
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.5, 0.04, 0.3]}
+      - xform: {rotate: [35, 0, 0], translate: [0, -0.59, 0.13]}
+  - name: cushion
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.4, 0.45, 0.08]}
+      - bevel: {edges: top_ring, width: 0.03, segments: 1}
+      - xform: {translate: [0, 0.2, 0.16]}

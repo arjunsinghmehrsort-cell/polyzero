@@ -1,0 +1,35 @@
+object: iron_cage
+polyir_version: 1
+palette: ["#3B3F47", "#5A5F6A"]
+budget: tiny
+parts:
+  - name: floor
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.8, 0.8, 0.08]}
+      - bevel: {edges: top_ring, width: 0.015, segments: 1}
+  - name: roof
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.8, 0.8, 0.06]}
+      - bevel: {edges: bottom_ring, width: 0.015, segments: 1}
+      - xform: {translate: [0, 0, 1.06]}
+  - name: bars_front
+    color: 1
+    mirror: y
+    ops:
+      - prim: {type: box, size: [0.025, 0.025, 0.98]}
+      - xform: {translate: [-0.3, -0.36, 0.08]}
+      - array: {mode: linear, count: 6, offset: [0.12, 0, 0]}
+  - name: bars_side
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.025, 0.025, 0.98]}
+      - xform: {translate: [-0.36, -0.24, 0.08]}
+      - array: {mode: linear, count: 5, offset: [0, 0.12, 0]}
+  - name: ring
+    color: 0
+    ops:
+      - prim: {type: torus, segments: 8, minor_segments: 4, thickness: 0.2, size: [0.24, 0.24, 0.04]}
+      - xform: {rotate: [90, 0, 0], translate: [0, 0.02, 1.235]}

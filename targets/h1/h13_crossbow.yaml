@@ -1,0 +1,36 @@
+object: crossbow
+polyir_version: 1
+palette: ["#7A4E2A", "#4A4F5C", "#E8E0C8", "#B5B9BF"]
+budget: tiny
+parts:
+  - name: stock
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.07, 0.505, 0.06]}
+      - xform: {translate: [0, -0.0625, 0]}
+  - name: butt
+    color: 0
+    ops:
+      - prim: {type: box, size: [0.1, 0.22, 0.12]}
+      - xform: {translate: [0, 0.3, 0]}
+  - name: prod_block
+    color: 1
+    ops:
+      - prim: {type: box, size: [0.12, 0.06, 0.06]}
+      - xform: {translate: [0, -0.345, 0]}
+  - name: limb
+    color: 1
+    mirror: x
+    ops:
+      - prim: {type: box, size: [0.34, 0.035, 0.03]}
+      - xform: {rotate: [0, 0, 25], translate: [0.2, -0.3, 0.015]}
+  - name: string
+    color: 2
+    ops:
+      - prim: {type: box, size: [0.72, 0.01, 0.01]}
+      - xform: {translate: [0, -0.228, 0.025]}
+  - name: bolt
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.02, 0.02, 0.5]}
+      - xform: {rotate: [90, 0, 0], translate: [0, 0.15, 0.07]}

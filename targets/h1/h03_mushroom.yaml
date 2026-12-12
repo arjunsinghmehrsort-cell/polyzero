@@ -1,0 +1,38 @@
+object: mushroom
+polyir_version: 1
+palette: ["#EFE6D2", "#C8322B", "#FFFFFF", "#5E8C3A"]
+budget: tiny
+parts:
+  - name: patch
+    color: 3
+    ops:
+      - prim: {type: cyl, segments: 10, size: [0.7, 0.7, 0.04]}
+      - bevel: {edges: top_ring, width: 0.015, segments: 1}
+  - name: stem
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 8, size: [0.16, 0.16, 0.34]}
+      - taper: {axis: z, factor: 0.75}
+      - xform: {translate: [0, 0, 0.04]}
+  - name: cap
+    color: 1
+    ops:
+      - prim: {type: uvsphere, segments: 10, size: [0.52, 0.52, 0.3]}
+      - xform: {translate: [0, 0, 0.37]}
+  - name: spots
+    color: 2
+    ops:
+      - prim: {type: uvsphere, segments: 6, size: [0.085, 0.085, 0.05]}
+      - xform: {translate: [0.195, 0.0633, 0.591]}
+      - array: {mode: radial, count: 5, axis: z, angle: 360}
+  - name: small_stem
+    color: 0
+    ops:
+      - prim: {type: cyl, segments: 6, size: [0.07, 0.07, 0.14]}
+      - taper: {axis: z, factor: 0.8}
+      - xform: {translate: [0.22, -0.13, 0.04]}
+  - name: small_cap
+    color: 1
+    ops:
+      - prim: {type: uvsphere, segments: 8, size: [0.2, 0.2, 0.12]}
+      - xform: {translate: [0.22, -0.13, 0.175]}
