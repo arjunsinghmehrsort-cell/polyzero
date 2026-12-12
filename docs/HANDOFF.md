@@ -9,7 +9,8 @@
   - The 2 swaps are done (h17_steamroller, h23_barn_with_silo), the advisor approved, and **H1 is frozen: commit 7c16a89, tag `h1-freeze`**.
   - The H1 baseline is running from the worktree /home/arjun/polyzero-h1, logging to `.bench_logs/h1_baseline_gpu_s0.log`, with output in `/home/arjun/polyzero-h1/out/h1/baseline`.
   - **Steps 1+2 on the 7 (GPU, seeds 0-2):** 21/21 pass the gate, but table s1 .935 is below its .95 floor. Cause: the table rail's oriented x cyl beat the box at .567 vs .559. Fix: `orient.margin_iou` .03. The table start is all boxes again and the tests pass.
-  - **Still to do:** re-run the 7 on GPU seeds 0-2 after the baseline, then CPU-4 seed 0; commit the builder; then the early-stop run on the 45.
+  - **H1 baseline done** (frozen code, GPU s0): reach **26/32**, ID **32/32**, mean cIoU **.5932**, 0 failures, max wall 165 s. Evidence: `docs/m1_gate/h1_baseline_gpu_s0.*`. **M1.8 gate on H1: reach >= 29, ID >= 29, cIoU >= .6032** (D40).
+  - **Still to do:** the 7 on GPU seeds 0-2 with the margin (running: `.bench_logs/m18_step12m_gpu_examples.log`), then CPU-4 seed 0; commit the builder; then the early-stop run on the 45.
 - **Branch wip/m1.8.** The M1.8 builder work (steps 1-2) is uncommitted in the working tree and is also backed up on branch **wip/m1.8-builder-wip** (one commit on top of wip/m1.8). Don't merge it before tag `h1-freeze`.
 - **Done:**
   - **Step 1, binary cuts.** Necks were added as cut candidates, `cut_candidates` is 12 (6 lost the well), and there is a new `carve.label_sparse`.
