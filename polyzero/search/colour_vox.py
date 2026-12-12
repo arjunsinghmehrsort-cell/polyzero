@@ -35,15 +35,18 @@ def _surface(vol):
 
 
 def voxel_colours(hull, grid, blind, pal, cfg):
-    """-> int (n^3,) palette index per voxel, -1 outside the hull."""
+    """-> (int (n^3,) palette index per voxel, -1 outside the hull; bool (n^3,) seen = surface voxels
+    that got a vote)."""
     c = cfg["colour_vox"]
     n = grid.n
     vol = np.asarray(hull, bool).reshape(n, n, n)
     out = np.full(n ** 3, -1, np.int64)
+    seen_mask = np.zeros(n ** 3, bool)
     if not vol.any() or not pal:
-        return out
+        return out, seen_mask
     prgb = _pal_rgb(pal)
-    surf = np.flatnonzero(_surface(vol).reshape(-1))
+    surface = _surface(vol)
+    surf = np.flatnonzero(surface.reshape(-1))
     pts = grid.centres(surf)
     res = blind.res
     depth = np.asarray(blind.depth, np.float32)
@@ -64,19 +67,23 @@ def voxel_colours(hull, grid, blind, pal, cfg):
         np.add.at(votes, (np.flatnonzero(seen), near), 1)
     voted = votes.sum(1) > 0
     out[surf[voted]] = np.argmax(votes[voted], axis=1)  # argmax: ties go to the lower index
-    _fill(out, vol, len(pal), c["max_fill_rounds"])
-    return out
+    seen_mask[surf[voted]] = True
+    _fill(out, surface, len(pal), c["max_fill_rounds"])  # unseen surface voxels: from surface neighbours only
+    _interior(out, vol, surface, len(pal))
+    return out, seen_mask
 
 
-def _fill(lab, vol, k, rounds):
-    """Give unlabelled hull voxels the majority label of their labelled 6-neighbours, in place,
-    repeated until none is left or `rounds` (voxels still unlabelled then take label 0)."""
-    n = vol.shape[0]
-    nz = np.argwhere(vol)
-    lo, hi = nz.min(0), nz.max(0) + 1  # work in the hull's box only
+def _fill(lab, mask, k, rounds):
+    """Give unlabelled voxels of `mask` the majority label of their labelled 6-neighbours, in place,
+    repeated until none is left or `rounds`; the rest stay unlabelled (-1)."""
+    n = mask.shape[0]
+    nz = np.argwhere(mask)
+    if not len(nz):
+        return
+    lo, hi = nz.min(0), nz.max(0) + 1  # work in the mask's box only
     box = tuple(slice(a, b) for a, b in zip(lo, hi))
     sub = lab.reshape(n, n, n)[box].copy()
-    inside = vol[box]
+    inside = mask[box]
     for _ in range(rounds):
         todo = inside & (sub < 0)
         if not todo.any():
@@ -93,17 +100,71 @@ def _fill(lab, vol, k, rounds):
         if not grow.any():
             break
         sub[grow] = best[grow]
-    sub[inside & (sub < 0)] = 0
     full = lab.reshape(n, n, n)
     full[box] = np.where(inside, sub, full[box])
 
 
-def regions(colours, n, min_voxels, cap):
+def _nearest_along(lab3, surface, axis, reverse):
+    """Label of the nearest surface voxel before each voxel along `axis` (after it if `reverse`),
+    -1 where there is none (inside the hull a run always starts at a surface voxel)."""
+    m = np.moveaxis(surface, axis, 0)
+    l = np.moveaxis(lab3, axis, 0)
+    if reverse:
+        m, l = m[::-1], l[::-1]
+    pos = np.arange(m.shape[0]).reshape(-1, 1, 1)
+    last = np.maximum.accumulate(np.where(m, pos, -1), axis=0)
+    got = np.take_along_axis(l, np.clip(last, 0, None), axis=0)
+    got = np.where(last >= 0, got, -1)
+    if reverse:
+        got = got[::-1]
+    return np.moveaxis(got, 0, axis)
+
+
+def _interior(lab, vol, surface, k):
+    """Interior voxels by ray agreement (advisor, (b) review): along each axis, if the nearest surface
+    voxels before and after carry the same colour, that axis votes for it; majority over the 3 axes
+    (ties: the lower index); no agreeing axis -> the main seen colour of the voxel's component. A thin
+    coloured skin (crate lid, barrel hoop) then claims only its own slab, not a pyramid beneath it."""
+    n = vol.shape[0]
+    lab3 = lab.reshape(n, n, n)
+    todo = vol & ~surface
+    if not todo.any():
+        return
+    count = np.zeros((k,) + vol.shape, np.int8)
+    for axis in range(3):
+        a = _nearest_along(lab3, surface, axis, False)
+        b = _nearest_along(lab3, surface, axis, True)
+        agree = (a == b) & (a >= 0)
+        for j in range(k):
+            count[j] += agree & (a == j)
+    best = count.argmax(0)
+    has = count.max(0) > 0
+    lab3[todo & has] = best[todo & has]
+    rest = todo & ~has
+    if rest.any():
+        idx = np.flatnonzero(vol.reshape(-1))
+        comp = label_sparse(idx, n, 1)
+        flat = lab.reshape(-1)
+        known = flat[idx] >= 0
+        for cid in np.unique(comp[rest.reshape(-1)[idx]]):
+            inc = comp == cid
+            vals = flat[idx[inc & known]]
+            main = int(np.bincount(vals, minlength=k).argmax()) if len(vals) else 0
+            sel = idx[inc & ~known]
+            flat[sel] = main
+    lab3[vol & (lab3 < 0)] = 0  # unreachable surface voxels (no labelled neighbour)
+
+
+def regions(colours, seen, n, min_seen, cap):
     """-> [(sorted flat voxel indices, palette index)], largest first (ties: lowest voxel index):
-    the 6-connected same-colour regions of `colours` (-1 = empty), small ones merged (see module
-    doc). A region with no neighbour that is under `min_voxels` is dropped (as `components` does)."""
+    the 6-connected same-colour regions of `colours` (-1 = empty). A region with fewer than
+    `min_seen` seen voxels merges into the neighbour it shares the most faces with (one with no
+    neighbour is dropped, as `components` drops small blobs); then, while there are more than `cap`,
+    the smallest region that has a neighbour merges the same way, and separate components are
+    dropped (smallest first) only when nothing can merge."""
     reg = np.zeros(n ** 3, np.int64)
-    colour_of, size, k = {}, {}, 0
+    seen = np.asarray(seen, bool)
+    colour_of, size, nseen, k = {}, {}, {}, 0
     for j in range(int(colours.max()) + 1 if (colours >= 0).any() else 0):
         idx = np.flatnonzero(colours == j)
         if not len(idx):
@@ -113,6 +174,7 @@ def regions(colours, n, min_voxels, cap):
             k += 1
             reg[idx[lab == b]] = k
             colour_of[k], size[k] = j, int((lab == b).sum())
+            nseen[k] = int(seen[idx[lab == b]].sum())
     # face counts between regions
     vol = reg.reshape(n, n, n)
     adj = {r: {} for r in size}
@@ -131,19 +193,21 @@ def regions(colours, n, min_voxels, cap):
     alive = set(size)
 
     while True:
-        small = [r for r in alive if size[r] < min_voxels]
+        small = [r for r in alive if nseen[r] < min_seen]
         if small:
-            r = min(small, key=lambda q: (size[q], q))
+            r = min(small, key=lambda q: (nseen[q], size[q], q))
         elif len(alive) > cap:
-            r = min(alive, key=lambda q: (size[q], q))
+            linked = [q for q in alive if adj[q]]
+            r = min(linked or alive, key=lambda q: (size[q], q))
         else:
             break
         alive.discard(r)
         if not adj[r]:
-            continue  # isolated: dropped (small) or beyond the cap
+            continue  # separate component: dropped (small, or over the cap with nothing to merge)
         into = max(adj[r], key=lambda q: (adj[r][q], size[q], -q))
         parent[r] = into
         size[into] += size[r]
+        nseen[into] += nseen[r]
         for q, cnt in adj[r].items():
             if q == into:
                 continue
@@ -167,6 +231,6 @@ def regions(colours, n, min_voxels, cap):
     return out
 
 
-def min_region(hull, cfg):
-    """The smallest colour region kept as its own start node (see the module doc)."""
-    return max(cfg["decompose"]["min_voxels"], int(round(cfg["colour_vox"]["min_share"] * int(np.sum(hull)))))
+def min_region(seen, cfg):
+    """The fewest seen voxels a colour region needs to stay its own start node (see the module doc)."""
+    return max(cfg["decompose"]["min_voxels"], int(round(cfg["colour_vox"]["min_share"] * int(np.sum(seen)))))

@@ -58,6 +58,7 @@ class Candidate:
     total: float
     gates_ok: bool   # passes the search gates (fast + self-intersection)
     hard: int = 0    # number of failing hard (non-contact) search gates
+    shape: float = 0.0  # the Judge's shape term (M1.8 (b): the start choice uses shape, not palette, D41)
 
 
 @dataclass
@@ -152,7 +153,7 @@ class _Search:
         fit -= rc["watch"]["weight"] * sum(max(0.0, floor - visible.get(n, 0.0)) / floor
                                            for n, floor in self.watch.items())
         self.last_visible = visible
-        return Candidate(x, fit, s["iou_orbit"], s["total"], not failures, len(hard))
+        return Candidate(x, fit, s["iou_orbit"], s["total"], not failures, len(hard), s["shape"])
 
     def full_score(self, c):
         """Full-gate score of a candidate on a plain build(), or None if any gate fails (cached).
